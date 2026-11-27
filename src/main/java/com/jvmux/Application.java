@@ -1,6 +1,5 @@
 package com.jvmux;
 
-import com.jvmux.config.ConfigLoader;
 import com.jvmux.config.JvmuxConfig;
 import com.jvmux.config.ListenerConfig;
 import com.jvmux.config.YamlConfigLoader;
@@ -38,7 +37,7 @@ public class Application implements AutoCloseable {
     }
 
     public static JvmuxConfig loadConfiguration(String configPath) {
-        ConfigLoader loader = new YamlConfigLoader();
+        YamlConfigLoader loader = new YamlConfigLoader();
 
         if (configPath != null && !configPath.isBlank()) {
             return loader.load(Path.of(configPath));
@@ -58,7 +57,7 @@ public class Application implements AutoCloseable {
         if (Files.exists(localFile)) {
             return loader.load(localFile);
         }
-        return ((YamlConfigLoader) loader).loadFromClasspath("jvmux.yaml");
+        return loader.loadFromClasspath("jvmux.yaml");
     }
 
     public void start() throws Exception {
