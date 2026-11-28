@@ -21,6 +21,9 @@ public class JvmuxConfig {
     private ListenerConfig listener = new ListenerConfig();
 
     @Builder.Default
+    private TelemetryConfig telemetry = new TelemetryConfig();
+
+    @Builder.Default
     private List<ClusterConfig> clusters = new ArrayList<>();
 
     @Builder.Default

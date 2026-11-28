@@ -5,11 +5,16 @@ import com.jvmux.network.http.exception.ErrorHandler;
 import com.jvmux.network.http.io.HttpServer;
 import com.jvmux.network.http.model.HttpRequest;
 import com.jvmux.network.http.model.HttpResponse;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import java.io.IOException;
 import java.net.Socket;
 
 public class DownstreamHandler implements AutoCloseable {
+
+    private static final Logger log = LogManager.getLogger(DownstreamHandler.class);
+
     private final Socket clientSocket;
     private final StreamPair pipe;
     private int requestCount = 0;
@@ -26,9 +31,14 @@ public class DownstreamHandler implements AutoCloseable {
             if (request != null) {
                 requestCount++;
                 wannaClose = request.isCloseConnection();
+                log.debug("Received downstream request #{} ({} {}) from {}",
+                        requestCount, request.getMethod(), request.getPath(),
+                        clientSocket.getInetAddress().getHostAddress());
             }
             return request;
         } catch (Exception e) {
+            log.warn("Error reading/parsing downstream request from {}",
+                    clientSocket.getInetAddress().getHostAddress(), e);
             forwardErr(e);
             return null;
         }
@@ -42,6 +52,8 @@ public class DownstreamHandler implements AutoCloseable {
         try {
             HttpServer.writeResponse(response, pipe.out());
         } catch (IOException e) {
+            log.warn("Failed writing HTTP {} response to downstream client {}",
+                    response.getStatus(), clientSocket.getInetAddress().getHostAddress(), e);
             close();
         }
 
@@ -49,9 +61,12 @@ public class DownstreamHandler implements AutoCloseable {
     }
 
     public void forwardErr(Throwable error) {
-        var response = ErrorHandler.toResponse(error);
-        response.setAsLast();
-        forward(response);
+        forwardErr(ErrorHandler.toResponse(error));
+    }
+
+    public void forwardErr(HttpResponse errorResponse) {
+        errorResponse.setAsLast();
+        forward(errorResponse);
     }
 
     public boolean isConnected() {
@@ -63,7 +78,11 @@ public class DownstreamHandler implements AutoCloseable {
         if (!clientSocket.isClosed()) {
             try {
                 clientSocket.close();
-            } catch (IOException ignored) {}
+                log.debug("Closed downstream connection {} after {} request(s)",
+                        clientSocket.getInetAddress().getHostAddress(), requestCount);
+            } catch (IOException e) {
+                log.debug("Error closing downstream client socket", e);
+            }
         }
     }
 }

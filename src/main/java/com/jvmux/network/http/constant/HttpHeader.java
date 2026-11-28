@@ -75,4 +75,9 @@ public final class HttpHeader {
     public static final String STRICT_TRANSPORT_SECURITY        = "strict-transport-security";
     public static final String X_CONTENT_TYPE_OPTIONS           = "x-content-type-options";
     public static final String X_FRAME_OPTIONS                  = "x-frame-options";
+
+    public static final String TRACEPARENT                      = "traceparent";
+    public static final String TRACESTATE                       = "tracestate";
+    public static final String X_TRACE_ID                       = "x-trace-id";
+    public static final String SERVER_TIMING                    = "server-timing";
 }

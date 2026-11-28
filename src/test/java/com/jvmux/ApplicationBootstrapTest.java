@@ -129,7 +129,7 @@ class ApplicationBootstrapTest {
 
             JvmuxConfig config = new YamlConfigLoader().load(yaml);
 
-            try (Application app = new Application(config)) {
+            Application.runScoped(config, app -> {
                 CompletableFuture<Void> serverFuture = CompletableFuture.runAsync(() -> {
                     try {
                         app.start();
@@ -165,7 +165,7 @@ class ApplicationBootstrapTest {
                 // Gracefully shutdown
                 app.close();
                 serverFuture.get(2, TimeUnit.SECONDS);
-            }
+            });
         }
     }
 }

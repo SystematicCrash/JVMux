@@ -28,6 +28,7 @@ class Log4j2ConfigurationTest {
         // Verify configured appenders exist
         assertTrue(configuration.getAppenders().containsKey("Console"), "Expected Console appender to be configured");
         assertTrue(configuration.getAppenders().containsKey("RollingFile"), "Expected RollingFile appender to be configured");
+        assertTrue(configuration.getAppenders().containsKey("OpenTelemetryAppender"), "Expected OpenTelemetryAppender to be configured");
 
         // Verify root and com.jvmux logger levels
         assertNotNull(configuration.getLoggerConfig("com.jvmux"));

@@ -1,6 +1,8 @@
 package com.jvmux.config;
 
 import com.jvmux.network.model.Cluster;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
@@ -15,6 +17,7 @@ import java.util.*;
 
 public class YamlConfigLoader implements ConfigLoader {
 
+    private static final Logger log = LogManager.getLogger(YamlConfigLoader.class);
     private final Yaml yaml;
 
     public YamlConfigLoader() {
@@ -32,10 +35,19 @@ public class YamlConfigLoader implements ConfigLoader {
 
         try {
             Object parsed = yaml.load(inputStream);
-            return parseJvmuxConfig(parsed);
+            JvmuxConfig config = parseJvmuxConfig(parsed);
+            log.debug("Parsed configuration: listener={}:{}, telemetry.enabled={}, clusters={}, routes={}",
+                    config.getListener().getHost(),
+                    config.getListener().getPort(),
+                    config.getTelemetry().isEnabled(),
+                    config.getClusters().size(),
+                    config.getRoutes().size());
+            return config;
         } catch (ConfigException e) {
+            log.error("Configuration validation error: {}", e.getMessage());
             throw e;
         } catch (Exception e) {
+            log.error("Failed to parse YAML configuration", e);
             throw new ConfigException("Failed to parse YAML configuration: " + e.getMessage(), e);
         }
     }
@@ -133,19 +145,55 @@ public class YamlConfigLoader implements ConfigLoader {
             config.setListener(parseListener(listenerMap));
         }
 
-        // 2. Parse clusters
+        // 2. Parse telemetry if present
+        Object telemetryObj = rootMap.get("telemetry");
+        if (telemetryObj instanceof Map<?, ?> telemetryMap) {
+            config.setTelemetry(parseTelemetry(telemetryMap));
+        }
+
+        // 3. Parse clusters
         Object clustersObj = rootMap.get("clusters");
         if (clustersObj instanceof List<?> clusterList) {
             config.setClusters(parseClusterList(clusterList));
         }
 
-        // 3. Parse routes if present
+        // 4. Parse routes if present
         Object routesObj = rootMap.get("routes");
         if (routesObj instanceof List<?> routeList) {
             config.setRoutes(parseRouteList(routeList));
         }
 
         return config;
+    }
+
+    private TelemetryConfig parseTelemetry(Map<?, ?> map) {
+        TelemetryConfig.TelemetryConfigBuilder builder = TelemetryConfig.builder();
+
+        if (map.containsKey("enabled")) {
+            builder.enabled(Boolean.parseBoolean(String.valueOf(map.get("enabled"))));
+        }
+        Object serviceName = firstPresent(map, "service_name", "serviceName");
+        if (serviceName != null && !String.valueOf(serviceName).isBlank()) {
+            builder.serviceName(String.valueOf(serviceName).trim());
+        }
+        Object otlpEndpoint = firstPresent(map, "otlp_endpoint", "otlpEndpoint");
+        if (otlpEndpoint != null) {
+            builder.otlpEndpoint(String.valueOf(otlpEndpoint).trim());
+        }
+        Object exportInterval = firstPresent(map, "export_interval_ms", "exportIntervalMs");
+        if (exportInterval != null) {
+            long intervalMs = parseLong(exportInterval, "telemetry.export_interval_ms");
+            if (intervalMs <= 0) {
+                throw new ConfigException("telemetry.export_interval_ms must be positive, got: " + intervalMs);
+            }
+            builder.exportIntervalMs(intervalMs);
+        }
+        Object propagate = firstPresent(map, "propagate_trace_headers", "propagateTraceHeaders");
+        if (propagate != null) {
+            builder.propagateTraceHeaders(Boolean.parseBoolean(String.valueOf(propagate)));
+        }
+
+        return builder.build();
     }
 
     private ListenerConfig parseListener(Map<?, ?> map) {
@@ -258,6 +306,24 @@ public class YamlConfigLoader implements ConfigLoader {
                 .cluster(cluster)
                 .methods(methods)
                 .build();
+    }
+
+    private Object firstPresent(Map<?, ?> map, String snakeKey, String camelKey) {
+        if (map.containsKey(snakeKey)) {
+            return map.get(snakeKey);
+        }
+        return map.get(camelKey);
+    }
+
+    private long parseLong(Object value, String fieldName) {
+        if (value instanceof Number num) {
+            return num.longValue();
+        }
+        try {
+            return Long.parseLong(String.valueOf(value).trim());
+        } catch (NumberFormatException e) {
+            throw new ConfigException("Invalid long value for field '" + fieldName + "': " + value, e);
+        }
     }
 
     private int parseInt(Object value, String fieldName) {

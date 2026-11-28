@@ -5,12 +5,16 @@ import com.jvmux.network.http.codec.encode.ResponseEncoder;
 import com.jvmux.network.http.exception.HttpException;
 import com.jvmux.network.http.model.HttpRequest;
 import com.jvmux.network.http.model.HttpResponse;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 
 public class HttpServer {
+
+    private static final Logger log = LogManager.getLogger(HttpServer.class);
 
     public static HttpRequest readRequest(InputStream in) throws IOException {
         String[] raw = HeaderReader.readHeaders(in, false);
@@ -21,6 +25,7 @@ public class HttpServer {
         try {
             return RequestParser.parse(raw, in);
         } catch (IllegalArgumentException e) {
+            log.warn("Malformed client HTTP request: {}", e.getMessage());
             throw HttpException.badRequest("Malformed client request: " + e.getMessage(), e);
         }
     }

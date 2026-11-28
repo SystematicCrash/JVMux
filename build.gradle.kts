@@ -29,6 +29,15 @@ dependencies {
     implementation(platform("org.apache.logging.log4j:log4j-bom:2.24.3"))
     implementation("org.apache.logging.log4j:log4j-api")
     implementation("org.apache.logging.log4j:log4j-core")
+
+    implementation(platform("io.opentelemetry:opentelemetry-bom:1.49.0"))
+    implementation(platform("io.opentelemetry.instrumentation:opentelemetry-instrumentation-bom-alpha:2.15.0-alpha"))
+    implementation("io.opentelemetry:opentelemetry-api")
+    implementation("io.opentelemetry:opentelemetry-sdk")
+    implementation("io.opentelemetry:opentelemetry-exporter-otlp")
+    implementation("io.opentelemetry.instrumentation:opentelemetry-log4j-appender-2.17")
+
+    testImplementation("io.opentelemetry:opentelemetry-sdk-testing")
 }
 
 tasks.test {
