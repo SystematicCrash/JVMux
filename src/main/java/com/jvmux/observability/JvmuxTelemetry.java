@@ -1,7 +1,9 @@
 package com.jvmux.observability;
 
+import com.jvmux.config.JvmuxConfig;
 import com.jvmux.config.TelemetryConfig;
 import com.jvmux.network.http.constant.HttpHeader;
+import com.jvmux.network.http.exception.HttpException;
 import com.jvmux.network.http.model.HttpRequest;
 import com.jvmux.network.http.model.HttpResponse;
 import com.jvmux.network.model.Client;
@@ -49,12 +51,14 @@ import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Central OpenTelemetry integration for JVMux providing distributed tracing,
- * proxy/upstream metrics, W3C trace header propagation, and Log4j 2 bridge setup.
+ * Single centralized observability hub for JVMux combining OpenTelemetry (tracing,
+ * metrics, W3C propagation) and Log4j 2 structured logging in one place.
  */
 public final class JvmuxTelemetry implements AutoCloseable {
 
-    private static final Logger log = LogManager.getLogger(JvmuxTelemetry.class);
+    private static final Logger lifecycleLog = LogManager.getLogger("com.jvmux.lifecycle");
+    private static final Logger accessLog = LogManager.getLogger("com.jvmux.access");
+    private static final Logger upstreamLog = LogManager.getLogger("com.jvmux.upstream");
     private static final String INSTRUMENTATION_SCOPE = "com.jvmux";
 
     public static final AttributeKey<String> ATTR_HTTP_METHOD = AttributeKey.stringKey("http.request.method");
@@ -156,7 +160,7 @@ public final class JvmuxTelemetry implements AutoCloseable {
     public static JvmuxTelemetry fromConfig(TelemetryConfig config) {
         TelemetryConfig effective = config != null ? config : new TelemetryConfig();
         if (!effective.isEnabled()) {
-            log.info("OpenTelemetry telemetry is disabled via configuration");
+            lifecycleLog.info("OpenTelemetry telemetry is disabled via configuration");
             return noop();
         }
 
@@ -174,7 +178,7 @@ public final class JvmuxTelemetry implements AutoCloseable {
         SdkLoggerProviderBuilder loggerBuilder = SdkLoggerProvider.builder().setResource(resource);
 
         if (!endpoint.isEmpty()) {
-            log.info("Configuring OTLP gRPC exporters for service '{}' -> endpoint '{}'", serviceName, endpoint);
+            lifecycleLog.info("Configuring OTLP gRPC exporters for service '{}' -> endpoint '{}'", serviceName, endpoint);
             tracerBuilder.addSpanProcessor(
                     BatchSpanProcessor.builder(
                             OtlpGrpcSpanExporter.builder().setEndpoint(endpoint).build()
@@ -191,7 +195,7 @@ public final class JvmuxTelemetry implements AutoCloseable {
                     ).build()
             );
         } else {
-            log.info("OpenTelemetry SDK initialized in local/in-process mode for service '{}' (no OTLP endpoint configured)", serviceName);
+            lifecycleLog.info("OpenTelemetry SDK initialized in local mode for service '{}' (no OTLP endpoint configured)", serviceName);
         }
 
         OpenTelemetrySdk sdk = OpenTelemetrySdk.builder()
@@ -224,6 +228,192 @@ public final class JvmuxTelemetry implements AutoCloseable {
     public Tracer getTracer() {
         return tracer;
     }
+
+    // ---- Pre-runtime Bootstrap Events ----
+
+    public static void logBootstrapStarted() {
+        lifecycleLog.info("Bootstrapping JVMux...");
+    }
+
+    public static void logConfigSource(String source, String location) {
+        lifecycleLog.info("Loading configuration from {}: {}", source, location);
+    }
+
+    public static void logStartupFailure(Throwable error) {
+        lifecycleLog.fatal("JVMux failed to start cleanly", error);
+    }
+
+    // ---- Runtime Lifecycle Events ----
+
+    public void onRuntimeInitialized(JvmuxConfig config) {
+        lifecycleLog.info("Initialized JVMux runtime (clusters={}, routes={}, telemetryEnabled={})",
+                config.getClusters().size(),
+                config.getRoutes().size(),
+                config.getTelemetry() != null && config.getTelemetry().isEnabled());
+    }
+
+    public void onListenerStarted(String host, int port, int backlog) {
+        lifecycleLog.info("JVMux is up and running on {}:{} (backlog={})", host, port, backlog);
+    }
+
+    public void onAcceptError(Throwable error) {
+        lifecycleLog.error("Error accepting incoming client connection", error);
+    }
+
+    public void onShutdownStarted() {
+        lifecycleLog.info("Shutting down JVMux listener and worker threads...");
+    }
+
+    public void onShutdownCompleted() {
+        lifecycleLog.info("JVMux shutdown complete");
+    }
+
+    public void onShutdownError(String context, Throwable error) {
+        lifecycleLog.error("Error during shutdown ({})", context, error);
+    }
+
+    // ---- Connection & Proxy Request Boundary Events ----
+
+    public void onConnectionOpened(Client client) {
+        activeConnectionsCounter.add(1);
+        lifecycleLog.debug("Client connection opened: {}:{}", client.clientIp(), client.clientPort());
+    }
+
+    public void onConnectionClosed(Client client) {
+        activeConnectionsCounter.add(-1);
+        lifecycleLog.debug("Client connection closed: {}:{}", client.clientIp(), client.clientPort());
+    }
+
+    public void onConnectionFailure(Client client, Throwable error) {
+        lifecycleLog.error("Unhandled failure in proxy relay for client {}:{}",
+                client.clientIp(), client.clientPort(), error);
+    }
+
+    public void onDownstreamError(Client client, Throwable error, int statusCode) {
+        proxyRequestsCounter.add(1, Attributes.of(
+                ATTR_HTTP_METHOD, "UNKNOWN",
+                ATTR_HTTP_STATUS, (long) statusCode,
+                ATTR_CLUSTER, "none",
+                ATTR_ROUTE_STATUS, "malformed"
+        ));
+        if (statusCode >= 500) {
+            accessLog.error("Downstream I/O error -> {} client={}", statusCode, client.clientIp(), error);
+        } else {
+            accessLog.warn("Malformed downstream request -> {} client={} reason={}",
+                    statusCode, client.clientIp(), error.getMessage());
+        }
+    }
+
+    public void onRequestCompleted(
+            HttpRequest request,
+            HttpResponse response,
+            Client client,
+            Cluster cluster,
+            Server server,
+            Span serverSpan,
+            double durationMs
+    ) {
+        String clusterName = cluster != null ? cluster.name() : "none";
+        String upstreamUrl = server != null ? server.getUrl() : "none";
+
+        serverSpan.setAttribute(ATTR_HTTP_STATUS, (long) response.getStatus());
+        serverSpan.setAttribute(ATTR_CLUSTER, clusterName);
+
+        injectResponseTraceHeaders(serverSpan.getSpanContext(), response, durationMs);
+        recordProxyRequest(request, response.getStatus(), clusterName, "found", durationMs);
+
+        accessLog.info("{} {} -> {} ({} ms) client={} cluster={} upstream={}",
+                request.getMethod(),
+                request.getPath(),
+                response.getStatus(),
+                String.format(Locale.ROOT, "%.2f", durationMs),
+                client.clientIp(),
+                clusterName,
+                upstreamUrl);
+    }
+
+    public void onRequestFailed(
+            HttpRequest request,
+            Client client,
+            Cluster cluster,
+            Server server,
+            Span serverSpan,
+            Throwable error,
+            int statusCode,
+            double durationMs
+    ) {
+        String clusterName = cluster != null ? cluster.name() : "none";
+        String upstreamUrl = server != null ? server.getUrl() : "none";
+        String routeStatus = classifyRouteStatus(error, statusCode);
+
+        recordSpanError(serverSpan, error);
+        serverSpan.setAttribute(ATTR_HTTP_STATUS, (long) statusCode);
+        serverSpan.setAttribute(ATTR_CLUSTER, clusterName);
+        recordProxyRequest(request, statusCode, clusterName, routeStatus, durationMs);
+
+        if (statusCode >= 500) {
+            accessLog.error("{} {} -> {} ({} ms) client={} cluster={} upstream={} error={}",
+                    request.getMethod(), request.getPath(), statusCode,
+                    String.format(Locale.ROOT, "%.2f", durationMs),
+                    client.clientIp(), clusterName, upstreamUrl, error.getMessage(), error);
+        } else {
+            accessLog.warn("{} {} -> {} ({} ms) client={} reason={}",
+                    request.getMethod(), request.getPath(), statusCode,
+                    String.format(Locale.ROOT, "%.2f", durationMs),
+                    client.clientIp(), error.getMessage());
+        }
+    }
+
+    // ---- Upstream & Load Balancing Events ----
+
+    public void onUpstreamSelected(Cluster cluster, Server server) {
+        upstreamLog.debug("Selected upstream {} in cluster '{}' (strategy={}, activeConns={})",
+                server.getUrl(), cluster.name(), cluster.strategy(), server.getActiveConns());
+    }
+
+    public void onUpstreamAttemptSuccess(Cluster cluster, Server server, Span upstreamSpan, int statusCode, double durationMs) {
+        upstreamSpan.setAttribute(ATTR_HTTP_STATUS, (long) statusCode);
+        recordUpstreamAttempt(cluster, server, "success", durationMs);
+        upstreamLog.debug("Upstream HTTP {} from {} in {} ms (cluster='{}')",
+                statusCode, server.getUrl(), String.format(Locale.ROOT, "%.2f", durationMs), cluster.name());
+    }
+
+    public void onUpstreamEmptyResponse(
+            Cluster cluster,
+            Server server,
+            Span upstreamSpan,
+            int attempt,
+            int maxAttempts,
+            double durationMs
+    ) {
+        recordUpstreamAttempt(cluster, server, "empty_response", durationMs);
+        upstreamLog.warn("Upstream server {} returned empty response (attempt {}/{}, cluster='{}')",
+                server != null ? server.getUrl() : "unknown", attempt, maxAttempts, cluster.name());
+    }
+
+    public void onUpstreamAttemptRetry(
+            Cluster cluster,
+            Server server,
+            Span upstreamSpan,
+            int attempt,
+            int maxAttempts,
+            double durationMs,
+            Throwable error
+    ) {
+        recordSpanError(upstreamSpan, error);
+        recordUpstreamAttempt(cluster, server, "io_error", durationMs);
+        recordUpstreamRetry(cluster);
+        upstreamLog.warn("Upstream I/O failure on attempt {}/{} for cluster '{}' (server={}); retrying: {}",
+                attempt, maxAttempts, cluster.name(),
+                server != null ? server.getUrl() : "unknown", error.getMessage());
+    }
+
+    public void onUpstreamExhausted(Cluster cluster, Server server, Span upstreamSpan, double durationMs, Throwable error) {
+        recordSpanError(upstreamSpan, error);
+        recordUpstreamAttempt(cluster, server, "io_error", durationMs);
+    }
+
+    // ---- Trace Context & Span Building ----
 
     public Context extractContext(HttpRequest request) {
         if (request == null) {
@@ -300,14 +490,6 @@ public final class JvmuxTelemetry implements AutoCloseable {
         span.setStatus(StatusCode.ERROR, error.getMessage() != null ? error.getMessage() : error.getClass().getSimpleName());
     }
 
-    public void recordConnectionOpened() {
-        activeConnectionsCounter.add(1);
-    }
-
-    public void recordConnectionClosed() {
-        activeConnectionsCounter.add(-1);
-    }
-
     public void recordProxyRequest(
             HttpRequest request,
             int statusCode,
@@ -344,16 +526,24 @@ public final class JvmuxTelemetry implements AutoCloseable {
         ));
     }
 
+    private static String classifyRouteStatus(Throwable error, int status) {
+        if (error instanceof HttpException) {
+            if (status == 404) return "not_found";
+            if (status == 405) return "method_not_allowed";
+        }
+        return "error";
+    }
+
     @Override
     public void close() {
         if (managedSdk != null) {
-            log.info("Shutting down OpenTelemetry SDK and flushing pending telemetry");
+            lifecycleLog.info("Shutting down OpenTelemetry SDK and flushing pending telemetry");
             try {
                 managedSdk.getSdkTracerProvider().shutdown().join(5, TimeUnit.SECONDS);
                 managedSdk.getSdkMeterProvider().shutdown().join(5, TimeUnit.SECONDS);
                 managedSdk.getSdkLoggerProvider().shutdown().join(5, TimeUnit.SECONDS);
             } catch (Exception e) {
-                log.warn("Error shutting down OpenTelemetry SDK cleanly", e);
+                lifecycleLog.warn("Error shutting down OpenTelemetry SDK cleanly", e);
             }
         }
     }

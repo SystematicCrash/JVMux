@@ -1,8 +1,6 @@
 package com.jvmux.config;
 
 import com.jvmux.network.model.Cluster;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
@@ -17,7 +15,6 @@ import java.util.*;
 
 public class YamlConfigLoader implements ConfigLoader {
 
-    private static final Logger log = LogManager.getLogger(YamlConfigLoader.class);
     private final Yaml yaml;
 
     public YamlConfigLoader() {
@@ -35,19 +32,10 @@ public class YamlConfigLoader implements ConfigLoader {
 
         try {
             Object parsed = yaml.load(inputStream);
-            JvmuxConfig config = parseJvmuxConfig(parsed);
-            log.debug("Parsed configuration: listener={}:{}, telemetry.enabled={}, clusters={}, routes={}",
-                    config.getListener().getHost(),
-                    config.getListener().getPort(),
-                    config.getTelemetry().isEnabled(),
-                    config.getClusters().size(),
-                    config.getRoutes().size());
-            return config;
+            return parseJvmuxConfig(parsed);
         } catch (ConfigException e) {
-            log.error("Configuration validation error: {}", e.getMessage());
             throw e;
         } catch (Exception e) {
-            log.error("Failed to parse YAML configuration", e);
             throw new ConfigException("Failed to parse YAML configuration: " + e.getMessage(), e);
         }
     }

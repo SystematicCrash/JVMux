@@ -1,8 +1,5 @@
 package com.jvmux.network.tcp;
 
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
-
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -13,12 +10,10 @@ import static com.jvmux.network.tcp.Constants.TCP_NO_DELAY;
 
 public class TCPServer implements AutoCloseable {
 
-    private static final Logger log = LogManager.getLogger(TCPServer.class);
     private final ServerSocket serverSocket;
 
     public TCPServer(String host, int port, int backlog) throws IOException {
         this.serverSocket = new ServerSocket(port, backlog, InetAddress.getByName(host));
-        log.debug("Bound TCPServer socket on {}:{} (backlog={})", host, this.serverSocket.getLocalPort(), backlog);
     }
 
     public TCPServer(String host, int port) throws IOException {
@@ -48,7 +43,6 @@ public class TCPServer implements AutoCloseable {
 
     @Override
     public void close() throws IOException {
-        log.debug("Closing TCPServer socket on port {}", getPort());
         this.serverSocket.close();
     }
 }

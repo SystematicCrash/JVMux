@@ -6,8 +6,6 @@ import com.jvmux.config.RouteConfig;
 import com.jvmux.network.http.constant.HttpMethod;
 import com.jvmux.network.model.Cluster;
 import lombok.Getter;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
 import java.util.*;
 
@@ -16,7 +14,6 @@ import static com.jvmux.network.http.constant.HttpMethod.*;
 @Getter
 public class Router {
 
-    private static final Logger log = LogManager.getLogger(Router.class);
     private final List<RouteSpec> routes = new ArrayList<>();
 
     public Router() {
@@ -69,13 +66,10 @@ public class Router {
                 String clusterName = routeConfig.getCluster();
                 Cluster cluster = clusterMap.get(clusterName);
                 if (cluster == null) {
-                    log.error("Route '{}' references unknown cluster '{}'", routeConfig.getPath(), clusterName);
                     throw new ConfigException("Route path '" + routeConfig.getPath() +
                             "' references unknown cluster: '" + clusterName + "'");
                 }
-                Set<HttpMethod> methods = routeConfig.resolveMethods();
-                log.debug("Registering route {} {} -> cluster '{}'", methods, routeConfig.getPath(), clusterName);
-                router.add(routeConfig.getPath(), cluster, methods);
+                router.add(routeConfig.getPath(), cluster, routeConfig.resolveMethods());
             }
         }
 
@@ -83,7 +77,6 @@ public class Router {
     }
 
     public RouteTree build() throws Exception {
-        log.debug("Building RouteTree from {} route specification(s)", this.routes.size());
         return RouteTree.from(this.routes);
     }
 

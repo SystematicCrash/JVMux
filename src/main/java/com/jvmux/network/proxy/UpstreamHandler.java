@@ -19,8 +19,6 @@ import com.jvmux.observability.JvmuxTelemetry;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
 import java.io.IOException;
 import java.net.Socket;
@@ -29,7 +27,6 @@ import java.util.Objects;
 
 public class UpstreamHandler implements AutoCloseable {
 
-    private static final Logger log = LogManager.getLogger(UpstreamHandler.class);
     private static final int MAX_ATTEMPTS = 2;
 
     private final RouteTree routeTree;
@@ -106,30 +103,18 @@ public class UpstreamHandler implements AutoCloseable {
                 double durationMs = (System.nanoTime() - attemptStart) / 1_000_000.0;
 
                 if (response != null) {
-                    upstreamSpan.setAttribute(JvmuxTelemetry.ATTR_HTTP_STATUS, (long) response.getStatus());
-                    telemetry.recordUpstreamAttempt(targetCluster, this.currentServer, "success", durationMs);
+                    telemetry.onUpstreamAttemptSuccess(targetCluster, this.currentServer, upstreamSpan, response.getStatus(), durationMs);
                     return response;
                 }
 
-                telemetry.recordUpstreamAttempt(targetCluster, this.currentServer, "empty_response", durationMs);
-                log.warn("Upstream server {} returned empty response (attempt {}/{}, cluster='{}')",
-                        this.currentServer.getUrl(), attempt, MAX_ATTEMPTS, targetCluster.name());
+                telemetry.onUpstreamEmptyResponse(targetCluster, this.currentServer, upstreamSpan, attempt, MAX_ATTEMPTS, durationMs);
             } catch (IOException e) {
                 double durationMs = (System.nanoTime() - attemptStart) / 1_000_000.0;
-                JvmuxTelemetry.recordSpanError(upstreamSpan, e);
-                telemetry.recordUpstreamAttempt(targetCluster, this.currentServer, "io_error", durationMs);
-
                 if (attempt == MAX_ATTEMPTS) {
-                    log.error("Upstream communication failed after {} attempts (cluster='{}', server={})",
-                            MAX_ATTEMPTS, targetCluster.name(),
-                            this.currentServer != null ? this.currentServer.getUrl() : "unknown", e);
+                    telemetry.onUpstreamExhausted(targetCluster, this.currentServer, upstreamSpan, durationMs, e);
                     throw HttpException.badGateway("Failed communicating with upstream backend", e);
                 }
-
-                telemetry.recordUpstreamRetry(targetCluster);
-                log.warn("Upstream I/O failure on attempt {}/{} for cluster '{}' (server={}); retrying",
-                        attempt, MAX_ATTEMPTS, targetCluster.name(),
-                        this.currentServer != null ? this.currentServer.getUrl() : "unknown", e);
+                telemetry.onUpstreamAttemptRetry(targetCluster, this.currentServer, upstreamSpan, attempt, MAX_ATTEMPTS, durationMs, e);
             } finally {
                 upstreamSpan.end();
             }
@@ -154,9 +139,6 @@ public class UpstreamHandler implements AutoCloseable {
         }
 
         this.currentServer.recordResponseTime(responseTimeNanos);
-        log.debug("Received upstream HTTP {} from {} in {} ms",
-                response.getStatus(), this.currentServer.getUrl(),
-                String.format(java.util.Locale.ROOT, "%.2f", responseTimeNanos / 1_000_000.0));
 
         return HttpTransformer.prepareForDownstream(
                 response,
@@ -168,15 +150,11 @@ public class UpstreamHandler implements AutoCloseable {
     private Cluster resolveRoute(HttpRequest request) {
         var lookupResult = this.routeTree.lookup(request.getMethod(), request.getPath());
         if (lookupResult.kind() == LookupKind.NOT_FOUND) {
-            log.debug("Route lookup miss (404 NOT_FOUND): {} {}", request.getMethod(), request.getPath());
             throw HttpException.notFound();
         }
         if (lookupResult.kind() == LookupKind.METHOD_NOT_ALLOWED) {
-            log.debug("Route lookup rejected (405 METHOD_NOT_ALLOWED): {} {}", request.getMethod(), request.getPath());
             throw HttpException.methodNotAllowed();
         }
-        log.debug("Route matched: {} {} -> cluster '{}'",
-                request.getMethod(), request.getPath(), lookupResult.cluster().name());
         return lookupResult.cluster();
     }
 
@@ -196,13 +174,10 @@ public class UpstreamHandler implements AutoCloseable {
             try {
                 this.currentServer = balancer.select(targetCluster, context);
             } catch (IllegalStateException e) {
-                log.error("No healthy servers available in cluster '{}'", targetCluster.name(), e);
                 throw HttpException.badGateway("No healthy servers in cluster: " + targetCluster.name(), e);
             }
 
-            log.debug("Selected upstream {} in cluster '{}' (strategy={}, activeConns={})",
-                    this.currentServer.getUrl(), targetCluster.name(),
-                    targetCluster.strategy(), this.currentServer.getActiveConns());
+            telemetry.onUpstreamSelected(targetCluster, this.currentServer);
 
             try {
                 this.upstreamSocket = TCPClient.connect(
@@ -212,12 +187,8 @@ public class UpstreamHandler implements AutoCloseable {
                 this.currentServer.incConns();
                 this.pipe = StreamPair.from(this.upstreamSocket);
             } catch (SocketTimeoutException e) {
-                log.warn("Timed out connecting to upstream {} in cluster '{}'",
-                        this.currentServer.getUrl(), targetCluster.name(), e);
                 throw HttpException.gatewayTimeout(e);
             } catch (IOException e) {
-                log.warn("Failed to connect to upstream {} in cluster '{}'",
-                        this.currentServer.getUrl(), targetCluster.name(), e);
                 throw HttpException.badGateway(
                         "Failed to connect to upstream server ", e
                 );
@@ -230,10 +201,7 @@ public class UpstreamHandler implements AutoCloseable {
         if (this.upstreamSocket != null && !this.upstreamSocket.isClosed()) {
             try {
                 this.upstreamSocket.close();
-                log.debug("Closed upstream socket to {}",
-                        this.currentServer != null ? this.currentServer.getUrl() : "unknown");
-            } catch (IOException e) {
-                log.debug("Error closing upstream socket", e);
+            } catch (IOException ignored) {
             } finally {
                 this.currentServer.decConns();
             }
