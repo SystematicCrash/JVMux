@@ -2,65 +2,65 @@ package com.jvmux.network.routing;
 
 import com.jvmux.network.http.constant.HttpMethod;
 import com.jvmux.network.model.Cluster;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.Optional;
 import java.util.Map;
+import java.util.Optional;
 
 public class RouteNode {
-    private final Map<String, RouteNode> children = new HashMap<>();
-    public final EnumMap<HttpMethod, Cluster> clusters = new EnumMap<>(HttpMethod.class);
 
-    public LookupResult lookup(HttpMethod method, String[] segments, int idx, Map<String, String> params) {
+    public record RouteTarget(@NotNull Cluster cluster, @NotNull String prefix) {}
+
+    private final Map<String, RouteNode> children = new HashMap<>();
+    public final EnumMap<HttpMethod, RouteTarget> targets = new EnumMap<>(HttpMethod.class);
+
+    public @NotNull LookupResult lookup(
+            @NotNull HttpMethod method,
+            @NotNull String[] segments,
+            int idx,
+            @NotNull String rawPath,
+            @NotNull Map<String, String> params
+    ) {
         if (idx == segments.length) {
-            return this.lookupClusters(method);
+            return lookupTarget(method, rawPath);
         }
 
-        var segment = segments[idx];
+        RouteNode child = children.get(segments[idx]);
+        if (child == null) {
+            return lookupTarget(method, rawPath);
+        }
 
-        return this.lookupChildren(segment, method, segments, idx + 1, params);
+        return child.lookup(method, segments, idx + 1, rawPath, params);
     }
 
-    public RouteNode insert(String segment) {
-        return this.children.computeIfAbsent(segment, k -> new RouteNode());
+    public @NotNull RouteNode insert(@NotNull String segment) {
+        return children.computeIfAbsent(segment, k -> new RouteNode());
     }
 
-    private LookupResult lookupClusters(HttpMethod method) {
-        var clusterOpt = Optional.ofNullable(this.clusters.get(method))
-                .or(() -> Optional.ofNullable(this.clusters.get(HttpMethod.ANY)));
+    private @NotNull LookupResult lookupTarget(@NotNull HttpMethod method, @NotNull String rawPath) {
+        var targetOpt = Optional.ofNullable(targets.get(method))
+                .or(() -> Optional.ofNullable(targets.get(HttpMethod.ANY)));
 
-        if (clusterOpt.isPresent()) {
+        if (targetOpt.isPresent()) {
+            RouteTarget target = targetOpt.get();
             return LookupResult.builder()
                     .kind(LookupKind.FOUND)
-                    .cluster(clusterOpt.get())
+                    .cluster(target.cluster())
+                    .resolvedPath(RouteTree.stripPrefix(rawPath, target.prefix()))
                     .build();
         }
 
-        if (!this.clusters.isEmpty()) {
+        if (!targets.isEmpty()) {
             return LookupResult.builder()
                     .kind(LookupKind.METHOD_NOT_ALLOWED)
-                    .allowed(this.clusters.keySet())
+                    .allowed(targets.keySet())
                     .build();
         }
 
         return LookupResult.builder()
                 .kind(LookupKind.NOT_FOUND)
                 .build();
-    }
-
-    private LookupResult lookupChildren(
-            String segment,
-            HttpMethod method,
-            String[] segments,
-            int nextIdx,
-            Map<String, String> params
-    ) {
-        var child = this.children.get(segment);
-        
-        if (child == null) {
-            return this.lookupClusters(method);
-        }
-        return child.lookup(method, segments, nextIdx, params);
     }
 }

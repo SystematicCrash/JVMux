@@ -280,8 +280,9 @@ public class YamlConfigLoader implements ConfigLoader {
     }
 
     private RouteConfig parseRoute(Map<?, ?> map) {
-        String path = map.containsKey("path") ? String.valueOf(map.get("path")) : "/*";
-        String cluster = map.containsKey("cluster") ? String.valueOf(map.get("cluster")) : null;
+        String path = map.get("path") != null ? String.valueOf(map.get("path")).trim() : "/*";
+        String prefix = map.get("prefix") != null ? String.valueOf(map.get("prefix")).trim() : null;
+        String cluster = map.get("cluster") != null ? String.valueOf(map.get("cluster")).trim() : null;
 
         List<String> methods = new ArrayList<>();
         Object methodsObj = map.get("methods");
@@ -295,6 +296,7 @@ public class YamlConfigLoader implements ConfigLoader {
 
         return RouteConfig.builder()
                 .path(path)
+                .prefix(prefix)
                 .cluster(cluster)
                 .methods(methods)
                 .build();

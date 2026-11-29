@@ -17,6 +17,7 @@ import java.util.List;
 public class RouteConfig {
 
     private String path;
+    private String prefix;
     private String cluster;
 
     @Builder.Default

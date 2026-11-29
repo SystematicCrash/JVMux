@@ -13,7 +13,9 @@ import com.jvmux.network.model.Client;
 import com.jvmux.network.model.Cluster;
 import com.jvmux.network.model.Server;
 import com.jvmux.network.routing.LookupKind;
+import com.jvmux.network.routing.LookupResult;
 import com.jvmux.network.routing.RouteTree;
+import org.jetbrains.annotations.NotNull;
 import com.jvmux.network.tcp.TCPClient;
 import com.jvmux.observability.JvmuxTelemetry;
 import io.opentelemetry.api.trace.Span;
@@ -34,11 +36,9 @@ public class UpstreamHandler implements AutoCloseable {
     private final Client client;
     private final LoadBalancer loadBalancer;
     private final JvmuxTelemetry telemetry;
-    @Getter
-    private Cluster currentCluster;
+    @Getter private Cluster currentCluster;
     private Socket upstreamSocket;
-    @Getter
-    private Server currentServer;
+    @Getter private Server currentServer;
     private StreamPair pipe;
 
     public UpstreamHandler(RouteTree routeTree, Client clientContext, LoadBalancer loadBalancer) {
@@ -68,9 +68,10 @@ public class UpstreamHandler implements AutoCloseable {
         this.telemetry = Objects.requireNonNull(telemetry, "telemetry cannot be null");
     }
 
-    public HttpResponse forward(HttpRequest request) {
-        Cluster targetCluster = resolveRoute(request);
-        return forwardWithRetry(targetCluster, request);
+    public HttpResponse forward(@NotNull HttpRequest request) {
+        LookupResult routeMatch = resolveRoute(request);
+        request.setPath(routeMatch.resolvedPath());
+        return forwardWithRetry(routeMatch.cluster(), request);
     }
 
     private HttpResponse forwardWithRetry(Cluster targetCluster, HttpRequest request) {
@@ -130,7 +131,7 @@ public class UpstreamHandler implements AutoCloseable {
         );
     }
 
-    private Cluster resolveRoute(HttpRequest request) {
+    private @NotNull LookupResult resolveRoute(@NotNull HttpRequest request) {
         var lookupResult = this.routeTree.lookup(request.getMethod(), request.getPath());
         if (lookupResult.kind() == LookupKind.NOT_FOUND) {
             throw HttpException.notFound();
@@ -138,7 +139,7 @@ public class UpstreamHandler implements AutoCloseable {
         if (lookupResult.kind() == LookupKind.METHOD_NOT_ALLOWED) {
             throw HttpException.methodNotAllowed();
         }
-        return lookupResult.cluster();
+        return lookupResult;
     }
 
     private void ensureConnection(Cluster targetCluster) {

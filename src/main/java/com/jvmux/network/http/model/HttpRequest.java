@@ -8,6 +8,7 @@ import com.jvmux.network.http.constant.HttpMethod;
 import com.jvmux.network.http.constant.HttpVersion;
 import lombok.Builder;
 import lombok.Getter;
+import lombok.Setter;
 
 import java.io.InputStream;
 import java.time.ZoneOffset;
@@ -21,7 +22,8 @@ import java.util.Optional;
 @Getter
 public class HttpRequest {
 
-    private final String path;
+    @Setter
+    private String path;
     private final HttpMethod method;
     private final HttpVersion version;
     private final Map<String, String> headers;
