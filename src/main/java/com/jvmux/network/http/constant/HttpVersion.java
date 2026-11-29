@@ -6,6 +6,9 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/**
+ * Supported and recognized HTTP protocol versions.
+ */
 public enum HttpVersion {
     HTTP_1_0("HTTP/1.0"),
     HTTP_1_1("HTTP/1.1"),
@@ -34,10 +37,6 @@ public enum HttpVersion {
         return this.value;
     }
 
-    /**
-     * Safe lookup returning Optional.
-     * Zero exception overhead on unknown/malformed versions.
-     */
     public static Optional<HttpVersion> find(String raw) {
         if (raw == null || raw.isEmpty()) {
             return Optional.empty();
@@ -45,16 +44,10 @@ public enum HttpVersion {
         return Optional.ofNullable(LOOKUP.get(raw));
     }
 
-    /**
-     * Fast O(1) validation check without allocations or exceptions.
-     */
     public static boolean isValid(String raw) {
         return raw != null && LOOKUP.containsKey(raw);
     }
 
-    /**
-     * Strict parser for callers expecting an explicit value or a descriptive error.
-     */
     public static HttpVersion from(String raw) {
         return find(raw).orElseThrow(() ->
                 new IllegalArgumentException("Unsupported or invalid HTTP version: " + raw));

@@ -5,6 +5,9 @@ import com.jvmux.network.model.Server;
 
 import java.util.List;
 
+/**
+ * Base load balancer that filters healthy servers and short-circuits single-server clusters.
+ */
 public abstract class AbstractLoadBalancer implements LoadBalancer {
 
     @Override
@@ -23,10 +26,16 @@ public abstract class AbstractLoadBalancer implements LoadBalancer {
         return select(cluster, SelectionContext.empty());
     }
 
+    /**
+     * Selects a server from the non-empty healthy list, delegating to context-free selection by default.
+     */
     protected Server selectFrom(Cluster cluster, List<Server> healthy, SelectionContext context) {
         return selectFrom(cluster, healthy);
     }
 
+    /**
+     * Selects a server from the healthy list when selection context is not needed.
+     */
     protected Server selectFrom(Cluster cluster, List<Server> healthy) {
         throw new UnsupportedOperationException(
                 getClass().getSimpleName() + " must override selectFrom(...)");

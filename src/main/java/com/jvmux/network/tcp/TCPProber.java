@@ -6,8 +6,14 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 
+/**
+ * Active TCP probe utility for measuring server reachability and round-trip latency.
+ */
 public class TCPProber {
 
+    /**
+     * Measures TCP handshake RTT to the server in milliseconds, or returns -1 on failure.
+     */
     public static long measureRTT(Server server, int timeoutMs) {
         long start = System.nanoTime();
         try (Socket socket = new Socket()) {

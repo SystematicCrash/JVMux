@@ -10,10 +10,16 @@ import java.nio.charset.StandardCharsets;
 
 import static com.jvmux.network.http.constant.Constants.*;
 
+/**
+ * Reads raw HTTP start-line and header blocks terminated by CRLFCRLF from a stream.
+ */
 public final class HeaderReader {
 
     private HeaderReader() {}
 
+    /**
+     * Reads bytes up to the CRLFCRLF delimiter and returns split header lines, or null on clean EOF.
+     */
     public static String[] readHeaders(InputStream in, boolean isUpstream) throws IOException {
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         int state = 0;

@@ -2,6 +2,9 @@ package com.jvmux.network.http.codec.payload;
 
 import java.nio.charset.StandardCharsets;
 
+/**
+ * Serializes primitive values, maps, and collections into US-ASCII JSON payloads.
+ */
 public class JsonEncoder implements PayloadEncoder {
 
     @Override
@@ -14,6 +17,9 @@ public class JsonEncoder implements PayloadEncoder {
         return "application/json";
     }
 
+    /**
+     * Recursively serializes an arbitrary Java value into its JSON string representation.
+     */
     private static String toJson(Object value) {
         if (value == null) {
             return "null";
@@ -33,6 +39,9 @@ public class JsonEncoder implements PayloadEncoder {
         return "\"" + escapeJson(value.toString()) + "\"";
     }
 
+    /**
+     * Serializes a map into a JSON object string.
+     */
     private static String toJsonMap(java.util.Map<?, ?> map) {
         StringBuilder sb = new StringBuilder("{");
         boolean first = true;
@@ -49,6 +58,9 @@ public class JsonEncoder implements PayloadEncoder {
         return sb.toString();
     }
 
+    /**
+     * Serializes a collection into a JSON array string.
+     */
     private static String toJsonCollection(java.util.Collection<?> collection) {
         StringBuilder sb = new StringBuilder("[");
         boolean first = true;
@@ -63,6 +75,9 @@ public class JsonEncoder implements PayloadEncoder {
         return sb.toString();
     }
 
+    /**
+     * Escapes backslashes, quotes, and control whitespace characters for JSON strings.
+     */
     private static String escapeJson(String s) {
         return s.replace("\\", "\\\\")
                 .replace("\"", "\\\"")

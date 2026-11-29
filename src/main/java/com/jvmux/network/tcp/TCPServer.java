@@ -8,6 +8,9 @@ import java.net.Socket;
 import static com.jvmux.network.tcp.Constants.SERVER_IDLE_TIMEOUT;
 import static com.jvmux.network.tcp.Constants.TCP_NO_DELAY;
 
+/**
+ * Thin wrapper around ServerSocket that applies proxy timeouts and TCP_NODELAY to accepted clients.
+ */
 public class TCPServer implements AutoCloseable {
 
     private final ServerSocket serverSocket;
@@ -24,6 +27,9 @@ public class TCPServer implements AutoCloseable {
         this("0.0.0.0", port, 1024);
     }
 
+    /**
+     * Accepts a client connection and configures its idle timeout and TCP_NODELAY option.
+     */
     public Socket accept() throws IOException {
         var socket = this.serverSocket.accept();
 

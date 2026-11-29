@@ -9,13 +9,23 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
+/**
+ * Radix-style trie node storing child path segments and method-keyed route targets.
+ */
 public class RouteNode {
 
+    /**
+     * Target backend cluster paired with the route prefix to strip before forwarding.
+     */
     public record RouteTarget(@NotNull Cluster cluster, @NotNull String prefix) {}
 
     private final Map<String, RouteNode> children = new HashMap<>();
     public final EnumMap<HttpMethod, RouteTarget> targets = new EnumMap<>(HttpMethod.class);
 
+    /**
+     * Recursively matches path segments against child nodes, falling back to
+     * targets on the deepest matched node as a prefix match.
+     */
     public @NotNull LookupResult lookup(
             @NotNull HttpMethod method,
             @NotNull String[] segments,
@@ -39,6 +49,10 @@ public class RouteNode {
         return children.computeIfAbsent(segment, k -> new RouteNode());
     }
 
+    /**
+     * Resolves an exact method or {@link HttpMethod#ANY} target on this node,
+     * returning {@code METHOD_NOT_ALLOWED} or {@code NOT_FOUND} if unmatched.
+     */
     private @NotNull LookupResult lookupTarget(@NotNull HttpMethod method, @NotNull String rawPath) {
         var targetOpt = Optional.ofNullable(targets.get(method))
                 .or(() -> Optional.ofNullable(targets.get(HttpMethod.ANY)));

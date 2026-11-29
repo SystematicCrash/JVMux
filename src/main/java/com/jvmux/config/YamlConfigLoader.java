@@ -13,6 +13,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 
+/**
+ * SnakeYAML-backed {@link ConfigLoader} supporting full proxy configs and cluster lists.
+ */
 public class YamlConfigLoader implements ConfigLoader {
 
     private final Yaml yaml;
@@ -24,6 +27,9 @@ public class YamlConfigLoader implements ConfigLoader {
         this.yaml = new Yaml(new SafeConstructor(loaderOptions));
     }
 
+    /**
+     * Parses a {@link JvmuxConfig} from the provided YAML input stream.
+     */
     @Override
     public JvmuxConfig load(InputStream inputStream) {
         if (inputStream == null) {
@@ -64,6 +70,9 @@ public class YamlConfigLoader implements ConfigLoader {
         return load(new ByteArrayInputStream(yamlContent.getBytes(StandardCharsets.UTF_8)));
     }
 
+    /**
+     * Loads and parses a {@link JvmuxConfig} from a classpath resource.
+     */
     public JvmuxConfig loadFromClasspath(String resourcePath) {
         if (resourcePath == null || resourcePath.isBlank()) {
             throw new ConfigException("Classpath resource cannot be null or blank");
@@ -110,6 +119,9 @@ public class YamlConfigLoader implements ConfigLoader {
         return load(yamlContent).toClusterMap();
     }
 
+    /**
+     * Converts a parsed YAML root object (mapping or cluster list) into a {@link JvmuxConfig}.
+     */
     private JvmuxConfig parseJvmuxConfig(Object root) {
         if (root == null) {
             return new JvmuxConfig();
@@ -154,6 +166,9 @@ public class YamlConfigLoader implements ConfigLoader {
         return config;
     }
 
+    /**
+     * Extracts telemetry settings from a YAML mapping, accepting snake_case or camelCase keys.
+     */
     private TelemetryConfig parseTelemetry(Map<?, ?> map) {
         TelemetryConfig.TelemetryConfigBuilder builder = TelemetryConfig.builder();
 
@@ -188,6 +203,9 @@ public class YamlConfigLoader implements ConfigLoader {
         return builder.build();
     }
 
+    /**
+     * Extracts listener settings from a YAML mapping.
+     */
     private ListenerConfig parseListener(Map<?, ?> map) {
         ListenerConfig.ListenerConfigBuilder builder = ListenerConfig.builder();
 
@@ -210,6 +228,9 @@ public class YamlConfigLoader implements ConfigLoader {
         return builder.build();
     }
 
+    /**
+     * Parses a YAML list of cluster entries into {@link ClusterConfig} objects.
+     */
     private List<ClusterConfig> parseClusterList(List<?> list) {
         List<ClusterConfig> clusters = new ArrayList<>();
         for (Object item : list) {
@@ -222,6 +243,9 @@ public class YamlConfigLoader implements ConfigLoader {
         return clusters;
     }
 
+    /**
+     * Parses a single cluster mapping including its strategy and backend server list.
+     */
     private ClusterConfig parseCluster(Map<?, ?> map) {
         Object nameObj = map.get("name");
         if (nameObj == null || String.valueOf(nameObj).isBlank()) {
@@ -250,6 +274,9 @@ public class YamlConfigLoader implements ConfigLoader {
                 .build();
     }
 
+    /**
+     * Parses an individual upstream server mapping into a {@link ServerConfig}.
+     */
     private ServerConfig parseServer(Map<?, ?> map) {
         ServerConfig.ServerConfigBuilder builder = ServerConfig.builder();
 
@@ -269,6 +296,9 @@ public class YamlConfigLoader implements ConfigLoader {
         return builder.build();
     }
 
+    /**
+     * Parses a YAML list of route entries into {@link RouteConfig} objects.
+     */
     private List<RouteConfig> parseRouteList(List<?> list) {
         List<RouteConfig> routes = new ArrayList<>();
         for (Object item : list) {
@@ -279,6 +309,9 @@ public class YamlConfigLoader implements ConfigLoader {
         return routes;
     }
 
+    /**
+     * Parses a single route mapping into a {@link RouteConfig}.
+     */
     private RouteConfig parseRoute(Map<?, ?> map) {
         String path = map.get("path") != null ? String.valueOf(map.get("path")).trim() : "/*";
         String prefix = map.get("prefix") != null ? String.valueOf(map.get("prefix")).trim() : null;
@@ -302,6 +335,9 @@ public class YamlConfigLoader implements ConfigLoader {
                 .build();
     }
 
+    /**
+     * Returns the value for the snake_case key if present, otherwise the camelCase key.
+     */
     private Object firstPresent(Map<?, ?> map, String snakeKey, String camelKey) {
         if (map.containsKey(snakeKey)) {
             return map.get(snakeKey);
@@ -309,6 +345,9 @@ public class YamlConfigLoader implements ConfigLoader {
         return map.get(camelKey);
     }
 
+    /**
+     * Parses a numeric or string YAML value as a {@code long}, throwing {@link ConfigException} on failure.
+     */
     private long parseLong(Object value, String fieldName) {
         if (value instanceof Number num) {
             return num.longValue();
@@ -320,6 +359,9 @@ public class YamlConfigLoader implements ConfigLoader {
         }
     }
 
+    /**
+     * Parses a numeric or string YAML value as an {@code int}, throwing {@link ConfigException} on failure.
+     */
     private int parseInt(Object value, String fieldName) {
         if (value instanceof Number num) {
             return num.intValue();

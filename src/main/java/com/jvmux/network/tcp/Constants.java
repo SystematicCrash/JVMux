@@ -1,5 +1,8 @@
 package com.jvmux.network.tcp;
 
+/**
+ * TCP socket configuration defaults for client and server connections.
+ */
 public class Constants {
     private Constants() {}
 

@@ -6,8 +6,14 @@ import com.jvmux.network.model.Server;
 
 import java.util.List;
 
+/**
+ * Load balancer that selects the healthy server with the fewest active connections.
+ */
 public class LeastConnectionBalancer extends AbstractLoadBalancer {
 
+    /**
+     * Picks the server with the minimum active connection count from the healthy list.
+     */
     @Override
     protected Server selectFrom(Cluster cluster, List<Server> healthy) {
         Server best = healthy.getFirst();

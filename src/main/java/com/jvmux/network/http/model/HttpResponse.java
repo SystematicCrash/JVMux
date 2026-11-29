@@ -18,6 +18,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
+/**
+ * Represents an HTTP response with status, headers, body stream, and factory helpers.
+ */
 @Getter
 public class HttpResponse {
 
@@ -105,6 +108,9 @@ public class HttpResponse {
         return res;
     }
 
+    /**
+     * Populates default Server, Connection, Date, Keep-Alive, and Via response headers.
+     */
     private void applyDefaultFraming() {
         setHeader(HttpHeader.SERVER, "JVMux");
 

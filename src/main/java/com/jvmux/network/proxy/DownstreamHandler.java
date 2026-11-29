@@ -11,11 +11,17 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.net.Socket;
 
+/**
+ * Manages HTTP request reading, response writing, and keep-alive lifecycle on a client socket.
+ */
 public class DownstreamHandler implements AutoCloseable {
 
     private final @NotNull Socket clientSocket;
     private final @NotNull StreamPair pipe;
     private int requestCount = 0;
+    /**
+     * Tracks whether the latest client request asked to close the connection after responding.
+     */
     private boolean wannaClose = false;
 
     public DownstreamHandler(@NotNull Socket clientSocket) throws IOException {
@@ -23,6 +29,9 @@ public class DownstreamHandler implements AutoCloseable {
         this.pipe = StreamPair.from(this.clientSocket);
     }
 
+    /**
+     * Reads the next client request, forwarding an error response and returning null on failure.
+     */
     public @Nullable HttpRequest receive() {
         try {
             return receiveOrThrow();
@@ -32,6 +41,9 @@ public class DownstreamHandler implements AutoCloseable {
         }
     }
 
+    /**
+     * Reads the next HTTP request from the client socket and updates connection-close state.
+     */
     public @Nullable HttpRequest receiveOrThrow() throws IOException {
         var request = HttpServer.readRequest(pipe.in());
         if (request != null) {
@@ -41,6 +53,9 @@ public class DownstreamHandler implements AutoCloseable {
         return request;
     }
 
+    /**
+     * Writes an HTTP response to the client and closes the socket if keep-alive limits are reached.
+     */
     public void forward(@NotNull HttpResponse response) {
         boolean last = wannaClose || requestCount == Constants.MAX_REQUESTS || response.isCloseConnection();
 

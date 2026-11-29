@@ -8,8 +8,14 @@ import java.nio.charset.StandardCharsets;
 
 import static com.jvmux.network.http.constant.Constants.*;
 
+/**
+ * Serializes {@link HttpRequest} start-lines and headers into US-ASCII wire bytes.
+ */
 public class RequestEncoder {
 
+    /**
+     * Encodes the request-line, headers, and terminating blank line as US-ASCII bytes.
+     */
     public static byte[] encode(HttpRequest request) {
         var sb = new StringBuilder();
 
@@ -27,6 +33,9 @@ public class RequestEncoder {
         return sb.toString().getBytes(StandardCharsets.US_ASCII);
     }
 
+    /**
+     * Formats the HTTP request-line with method, request target, version, and CRLF.
+     */
     private static String encodeRequestLine(HttpVersion version, String target, HttpMethod method) {
         var delim = String.valueOf(SP);
         return method.value()

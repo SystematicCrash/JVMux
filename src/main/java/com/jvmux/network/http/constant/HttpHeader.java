@@ -1,5 +1,8 @@
 package com.jvmux.network.http.constant;
 
+/**
+ * Standard lowercase HTTP header name constants.
+ */
 public final class HttpHeader {
 
     private HttpHeader() {}

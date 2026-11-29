@@ -12,6 +12,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Root configuration model holding listener, telemetry, cluster, and route settings.
+ */
 @Data
 @Builder
 @NoArgsConstructor
@@ -30,6 +33,9 @@ public class JvmuxConfig {
     @Builder.Default
     private @NotNull List<RouteConfig> routes = new ArrayList<>();
 
+    /**
+     * Converts all non-null cluster configurations into domain {@link Cluster} instances.
+     */
     public @NotNull List<Cluster> toClusters() {
         List<Cluster> result = new ArrayList<>();
         for (ClusterConfig clusterConfig : clusters) {
@@ -40,6 +46,9 @@ public class JvmuxConfig {
         return result;
     }
 
+    /**
+     * Converts configured clusters into a name-indexed map, rejecting duplicate names.
+     */
     public @NotNull Map<String, Cluster> toClusterMap() {
         Map<String, Cluster> map = new LinkedHashMap<>();
         for (Cluster cluster : toClusters()) {

@@ -8,6 +8,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.HashMap;
 import java.util.List;
 
+/**
+ * Segment-based routing trie that normalizes route paths, detects conflicts,
+ * and resolves incoming HTTP requests to backend clusters.
+ */
 public class RouteTree {
     private RouteNode root;
 
@@ -15,12 +19,19 @@ public class RouteTree {
         return new RouteTree().buildTree(routes);
     }
 
+    /**
+     * Looks up the best matching route for the given HTTP method and request path,
+     * ignoring any query string during segment traversal.
+     */
     public @NotNull LookupResult lookup(@NotNull HttpMethod method, @NotNull String path) {
         int queryIdx = path.indexOf('?');
         String pathOnly = queryIdx >= 0 ? path.substring(0, queryIdx) : path;
         return root.lookup(method, pathOnly.split("/"), 0, path, new HashMap<>());
     }
 
+    /**
+     * Validates and normalizes a route path by trimming whitespace and stripping trailing slashes.
+     */
     public static @NotNull String normalizePath(@NotNull String path) {
         String trimmed = path.trim();
         if (trimmed.equals("/") || trimmed.isEmpty()) {
@@ -32,6 +43,9 @@ public class RouteTree {
         return trimmed.replaceAll("/+$", "");
     }
 
+    /**
+     * Validates and normalizes an optional route prefix, returning an empty string when blank.
+     */
     public static @NotNull String normalizePrefix(@Nullable String prefix) {
         if (prefix == null || prefix.isBlank()) {
             return "";
@@ -47,6 +61,9 @@ public class RouteTree {
         return trimmed.replaceAll("/+$", "");
     }
 
+    /**
+     * Combines a normalized prefix and normalized route path into the full matched path.
+     */
     public static @NotNull String effectivePath(@NotNull String normalizedPrefix, @NotNull String normalizedPath) {
         if (normalizedPrefix.isEmpty()) {
             return normalizedPath;
@@ -57,6 +74,9 @@ public class RouteTree {
         return normalizedPrefix + normalizedPath;
     }
 
+    /**
+     * Strips a matched segment-aligned prefix from {@code requestPath} while preserving any query string.
+     */
     public static @NotNull String stripPrefix(@NotNull String requestPath, @NotNull String prefix) {
         if (prefix.isEmpty()) {
             return requestPath;
@@ -85,6 +105,9 @@ public class RouteTree {
         return this;
     }
 
+    /**
+     * Normalizes a single route specification and inserts its target for each configured method.
+     */
     private void insertRoute(@NotNull RouteSpec route) {
         String prefix = normalizePrefix(route.prefix());
         String path = normalizePath(route.path());
@@ -104,6 +127,10 @@ public class RouteTree {
         }
     }
 
+    /**
+     * Registers a method target on {@code node}, throwing {@link ConfigException} on duplicate
+     * or conflicting {@link HttpMethod#ANY} registrations.
+     */
     private static void insertMethodTarget(
             @NotNull RouteNode node,
             @NotNull String fullPath,

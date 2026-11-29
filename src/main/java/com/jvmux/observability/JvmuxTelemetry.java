@@ -74,6 +74,9 @@ public final class JvmuxTelemetry implements AutoCloseable {
             return carrier.getHeaders().keySet();
         }
 
+        /**
+         * Reads a propagation header from the request, falling back to lowercase lookup.
+         */
         @Override
         public String get(HttpRequest carrier, String key) {
             if (carrier == null || key == null) {
@@ -154,6 +157,9 @@ public final class JvmuxTelemetry implements AutoCloseable {
         return forTesting(openTelemetry, propagateTraceHeaders, false);
     }
 
+    /**
+     * Creates a test telemetry instance with configurable trace propagation and stack trace logging.
+     */
     public static @NotNull JvmuxTelemetry forTesting(
             @NotNull OpenTelemetry openTelemetry,
             boolean propagateTraceHeaders,
@@ -163,6 +169,10 @@ public final class JvmuxTelemetry implements AutoCloseable {
         return new JvmuxTelemetry(openTelemetry, null, propagateTraceHeaders, includeStackTrace);
     }
 
+    /**
+     * Builds and registers an {@link OpenTelemetrySdk}-backed telemetry instance from {@code config},
+     * or returns {@link #noop()} when telemetry is disabled.
+     */
     public static @NotNull JvmuxTelemetry fromConfig(@Nullable TelemetryConfig config) {
         TelemetryConfig effective = config != null ? config : new TelemetryConfig();
         if (!effective.isEnabled()) {
@@ -216,6 +226,9 @@ public final class JvmuxTelemetry implements AutoCloseable {
         return new JvmuxTelemetry(sdk, sdk, effective.isPropagateTraceHeaders(), includeStackTrace);
     }
 
+    /**
+     * Resolves whether error logs include stack traces, giving precedence to {@code jvmux.log.stacktrace}.
+     */
     private static boolean resolveIncludeStackTrace(boolean configDefault) {
         String sysProp = System.getProperty("jvmux.log.stacktrace");
         if (sysProp != null && !sysProp.isBlank()) {
@@ -224,6 +237,10 @@ public final class JvmuxTelemetry implements AutoCloseable {
         return configDefault;
     }
 
+    /**
+     * Resolves the OTLP endpoint from config, system property {@code otel.exporter.otlp.endpoint},
+     * or environment variable {@code OTEL_EXPORTER_OTLP_ENDPOINT}.
+     */
     private static String resolveOtlpEndpoint(TelemetryConfig config) {
         if (config.getOtlpEndpoint() != null && !config.getOtlpEndpoint().isBlank()) {
             return config.getOtlpEndpoint().trim();
@@ -248,12 +265,18 @@ public final class JvmuxTelemetry implements AutoCloseable {
         return tracer;
     }
 
+    /**
+     * Extracts an OpenTelemetry {@link Context} from the incoming request's propagation headers.
+     */
     public @NotNull Context extractContext(@NotNull HttpRequest request) {
         return openTelemetry.getPropagators()
                 .getTextMapPropagator()
                 .extract(Context.current(), request, REQUEST_GETTER);
     }
 
+    /**
+     * Injects W3C trace context headers into an outgoing upstream request when propagation is enabled.
+     */
     public void injectContext(@NotNull Context context, @NotNull HttpRequest request) {
         if (!propagateTraceHeaders) {
             return;
@@ -263,6 +286,10 @@ public final class JvmuxTelemetry implements AutoCloseable {
                 .inject(context, request, REQUEST_SETTER);
     }
 
+    /**
+     * Adds {@code X-Trace-Id}, {@code traceparent}, and {@code Server-Timing} headers to the client response
+     * when trace propagation is enabled.
+     */
     public void injectResponseTraceHeaders(
             @NotNull SpanContext spanContext,
             @NotNull HttpResponse response,
@@ -281,6 +308,9 @@ public final class JvmuxTelemetry implements AutoCloseable {
         response.setHeader(HttpHeader.SERVER_TIMING, String.format(Locale.ROOT, "jvmux;dur=%.2f", durationMs));
     }
 
+    /**
+     * Starts a {@link SpanKind#SERVER} span for an incoming client HTTP request.
+     */
     public @NotNull Span startServerSpan(
             @NotNull Context parentContext,
             @NotNull HttpRequest request,
@@ -298,6 +328,9 @@ public final class JvmuxTelemetry implements AutoCloseable {
                 .startSpan();
     }
 
+    /**
+     * Starts a child {@link SpanKind#CLIENT} span for an upstream attempt to {@code server}.
+     */
     public @NotNull Span startUpstreamSpan(@NotNull Cluster cluster, @NotNull Server server, int attempt) {
         return tracer.spanBuilder("upstream " + cluster.name())
                 .setParent(Context.current())
@@ -310,6 +343,9 @@ public final class JvmuxTelemetry implements AutoCloseable {
                 .startSpan();
     }
 
+    /**
+     * Records an exception, {@code error.type} attribute, and {@link StatusCode#ERROR} on {@code span}.
+     */
     public static void recordSpanError(@NotNull Span span, @NotNull Throwable error) {
         span.recordException(error);
         span.setAttribute(ATTR_ERROR_TYPE, error.getClass().getSimpleName());
@@ -320,6 +356,9 @@ public final class JvmuxTelemetry implements AutoCloseable {
         activeConnectionsCounter.add(delta);
     }
 
+    /**
+     * Increments the proxy request counter for a malformed downstream request.
+     */
     public void recordMalformedRequest(int statusCode) {
         proxyRequestsCounter.add(1, Attributes.of(
                 ATTR_HTTP_METHOD, "UNKNOWN",
@@ -329,6 +368,9 @@ public final class JvmuxTelemetry implements AutoCloseable {
         ));
     }
 
+    /**
+     * Records request count and duration histogram metrics for a handled proxy request.
+     */
     public void recordProxyRequest(
             @NotNull HttpRequest request,
             int statusCode,
@@ -346,6 +388,9 @@ public final class JvmuxTelemetry implements AutoCloseable {
         proxyDurationHistogram.record(durationMs, attrs);
     }
 
+    /**
+     * Records attempt count and round-trip duration metrics for an upstream server call.
+     */
     public void recordUpstreamAttempt(
             @NotNull Cluster cluster,
             @NotNull Server server,
@@ -367,6 +412,9 @@ public final class JvmuxTelemetry implements AutoCloseable {
         upstreamRetriesCounter.add(1, Attributes.of(ATTR_CLUSTER, cluster.name()));
     }
 
+    /**
+     * Shuts down and flushes the managed OpenTelemetry trace, metric, and log providers.
+     */
     @Override
     public void close() {
         if (managedSdk != null) {

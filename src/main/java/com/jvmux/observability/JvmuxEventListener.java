@@ -120,6 +120,9 @@ public final class JvmuxEventListener {
                 client.clientIp(), client.clientPort());
     }
 
+    /**
+     * Records a malformed or failed downstream request metric and logs the failure.
+     */
     public void onDownstreamError(@NotNull Client client, @NotNull Throwable error, int statusCode) {
         telemetry.recordMalformedRequest(statusCode);
         if (statusCode >= 500) {
@@ -131,6 +134,10 @@ public final class JvmuxEventListener {
                 statusCode, client.clientIp(), errorSummary(error));
     }
 
+    /**
+     * Annotates the server span, injects response trace headers, records proxy metrics,
+     * and emits an access log entry for a completed request.
+     */
     public void onRequestCompleted(
             @NotNull HttpRequest request,
             @NotNull HttpResponse response,
@@ -156,6 +163,9 @@ public final class JvmuxEventListener {
                 server.getUrl());
     }
 
+    /**
+     * Marks the server span with error details, records failure metrics, and logs the failed request.
+     */
     public void onRequestFailed(
             @NotNull HttpRequest request,
             @NotNull Client client,
@@ -196,6 +206,9 @@ public final class JvmuxEventListener {
                 server.getUrl(), cluster.name(), cluster.strategy(), server.getActiveConns());
     }
 
+    /**
+     * Records a successful upstream attempt on the span and metrics, and logs it at debug level.
+     */
     public void onUpstreamAttemptSuccess(
             @NotNull Cluster cluster,
             @NotNull Server server,
@@ -209,6 +222,9 @@ public final class JvmuxEventListener {
                 statusCode, server.getUrl(), String.format(Locale.ROOT, "%.2f", durationMs), cluster.name());
     }
 
+    /**
+     * Records an {@code empty_response} upstream attempt metric and logs a retry warning.
+     */
     public void onUpstreamEmptyResponse(
             @NotNull Cluster cluster,
             @NotNull Server server,
@@ -221,6 +237,9 @@ public final class JvmuxEventListener {
                 server.getUrl(), attempt, maxAttempts, cluster.name());
     }
 
+    /**
+     * Records an I/O failure and retry metric for an upstream attempt and logs a warning.
+     */
     public void onUpstreamAttemptRetry(
             @NotNull Cluster cluster,
             @NotNull Server server,
@@ -237,6 +256,9 @@ public final class JvmuxEventListener {
                 attempt, maxAttempts, cluster.name(), server.getUrl(), errorSummary(error));
     }
 
+    /**
+     * Records the final {@code io_error} span status and attempt metric when upstream retries are exhausted.
+     */
     public void onUpstreamExhausted(
             @NotNull Cluster cluster,
             @NotNull Server server,
@@ -248,6 +270,9 @@ public final class JvmuxEventListener {
         telemetry.recordUpstreamAttempt(cluster, server, "io_error", durationMs);
     }
 
+    /**
+     * Formats and logs an error message, appending the full {@link Throwable} when stack traces are enabled.
+     */
     private static void logError(
             @NotNull Logger logger,
             @NotNull Level level,
@@ -270,6 +295,9 @@ public final class JvmuxEventListener {
         logger.log(level, pattern, params);
     }
 
+    /**
+     * Builds a concise single-line summary containing the exception type, message, and direct cause.
+     */
     private static @NotNull String errorSummary(@NotNull Throwable error) {
         String type = error.getClass().getSimpleName();
         String msg = error.getMessage();
@@ -288,6 +316,9 @@ public final class JvmuxEventListener {
         return sb.toString();
     }
 
+    /**
+     * Maps HTTP routing exceptions to telemetry {@code jvmux.route.status} attribute values.
+     */
     private static @NotNull String classifyRouteStatus(@NotNull Throwable error, int status) {
         if (error instanceof HttpException) {
             if (status == 404) return "not_found";

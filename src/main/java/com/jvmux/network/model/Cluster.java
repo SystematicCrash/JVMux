@@ -5,6 +5,9 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Set;
 
+/**
+ * Named pool of upstream backend servers and its load-balancing strategy.
+ */
 public record Cluster(
         @NotNull String name,
         @NotNull Set<Server> servers,

@@ -9,8 +9,14 @@ import java.util.Arrays;
 
 import static com.jvmux.network.http.constant.Constants.*;
 
+/**
+ * Decodes raw HTTP response status-line and header lines into an {@link HttpResponse}.
+ */
 public class ResponseParser {
 
+    /**
+     * Parses raw response lines and attaches the body stream to build an {@link HttpResponse}.
+     */
     public static HttpResponse parse(String[] raw, InputStream body) {
         if (raw == null || raw.length == 0) {
             throw new IllegalArgumentException("Empty HTTP response: no status-line or headers received");
@@ -39,6 +45,9 @@ public class ResponseParser {
                 .build();
     }
 
+    /**
+     * Splits and validates the HTTP version and numeric status code from a status-line.
+     */
     private static String[] parseResponseLine(String line) {
         if (line == null || line.isEmpty()) {
             throw new IllegalArgumentException("Malformed status-line: line is empty");

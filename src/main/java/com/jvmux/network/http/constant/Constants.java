@@ -2,6 +2,9 @@ package com.jvmux.network.http.constant;
 
 import java.util.Set;
 
+/**
+ * Defines protocol delimiters, size limits, and validation sets for HTTP processing.
+ */
 public final class Constants {
 
     private Constants() {}

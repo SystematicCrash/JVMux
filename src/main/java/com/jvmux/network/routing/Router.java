@@ -13,6 +13,9 @@ import java.util.*;
 
 import static com.jvmux.network.http.constant.HttpMethod.*;
 
+/**
+ * Builder and registry for collecting route definitions and compiling them into a {@link RouteTree}.
+ */
 @Getter
 public class Router {
 
@@ -32,6 +35,9 @@ public class Router {
         this.add(path, null, handler, methods);
     }
 
+    /**
+     * Registers a route for {@code path} with an optional {@code prefix} and varargs HTTP methods.
+     */
     public void add(@NotNull String path, @Nullable String prefix, @NotNull Cluster handler, HttpMethod... methods) {
         var set = methods.length == 0
                 ? EnumSet.of(HttpMethod.ANY)
@@ -49,6 +55,9 @@ public class Router {
         this.add(path, null, handler, methods);
     }
 
+    /**
+     * Registers a route for {@code path} with an optional {@code prefix} and a set of HTTP methods.
+     */
     public void add(
             @NotNull String path,
             @Nullable String prefix,
@@ -67,6 +76,9 @@ public class Router {
                 .build());
     }
 
+    /**
+     * Constructs and validates a {@link Router} from the clusters and routes in {@code config}.
+     */
     public static @NotNull Router fromConfig(@NotNull JvmuxConfig config) {
         Router router = new Router(false);
         if (config.getRoutes().isEmpty()) {

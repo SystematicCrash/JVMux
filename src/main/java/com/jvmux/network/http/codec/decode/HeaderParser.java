@@ -7,20 +7,32 @@ import java.util.*;
 
 import static com.jvmux.network.http.constant.Constants.*;
 
+/**
+ * Parses and validates raw HTTP request and response header lines.
+ */
 public class HeaderParser {
 
+    /**
+     * Parses raw header lines and enforces request-specific header rules.
+     */
     public static Map<String, String> parseRequestHeaders(String[] raw) {
         var headers = parseHeaders(raw);
         checkRequestHeaders(headers.keySet());
         return headers;
     }
 
+    /**
+     * Parses raw header lines and enforces response-specific header rules.
+     */
     public static Map<String, String> parseResponseHeaders(String[] raw) {
         var headers = parseHeaders(raw);
         checkResponseHeaders(headers.keySet());
         return headers;
     }
 
+    /**
+     * Validates limits, parses each header line, and folds multi-valued headers.
+     */
     private static Map<String, String> parseHeaders(String[] raw) {
         if (raw == null || raw.length == 0) {
             throw new IllegalArgumentException("Header section cannot be empty");
@@ -62,6 +74,9 @@ public class HeaderParser {
         return parsed;
     }
 
+    /**
+     * Splits a single header line into a normalized lowercase name and trimmed value.
+     */
     private static Pair<String, String> parseHeader(String headerLine) {
         if (headerLine == null || headerLine.isEmpty()) {
             throw new IllegalArgumentException("Malformed header: empty line encountered within header block");
@@ -95,6 +110,9 @@ public class HeaderParser {
         return new Pair<>(name, value);
     }
 
+    /**
+     * Verifies mandatory request headers and rejects conflicting framing headers.
+     */
     private static void checkRequestHeaders(Set<String> headers) {
         if (!headers.containsAll(REQUEST_MANDATORY_HEADERS)) {
             var missing = new HashSet<>(REQUEST_MANDATORY_HEADERS);
@@ -112,6 +130,9 @@ public class HeaderParser {
         }
     }
 
+    /**
+     * Rejects response header sets containing both Content-Length and Transfer-Encoding.
+     */
     private static void checkResponseHeaders(Set<String> headers) {
         if (headers.contains(HttpHeader.CONTENT_LENGTH) && headers.contains(HttpHeader.TRANSFER_ENCODING)) {
             throw new IllegalArgumentException(

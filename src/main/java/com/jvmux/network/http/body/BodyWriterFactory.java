@@ -7,10 +7,16 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
+/**
+ * Selects and instantiates the appropriate {@link BodyWriter} from HTTP headers.
+ */
 public final class BodyWriterFactory {
 
     private BodyWriterFactory() {}
 
+    /**
+     * Creates a body writer matching chunked or fixed-length framing headers, if present.
+     */
     public static Optional<BodyWriter> create(InputStream body, Map<String, String> headers) {
         if (headers == null) {
             return Optional.empty();

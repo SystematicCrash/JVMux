@@ -8,10 +8,19 @@ import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
+/**
+ * Load balancer implementing smooth weighted round-robin selection per cluster.
+ */
 public class WeightedRoundRobinBalancer extends AbstractLoadBalancer {
 
+    /**
+     * Per-server dynamic credit counters keyed by {@code cluster:serverUrl} for smooth WRR.
+     */
     private final ConcurrentHashMap<String, AtomicInteger> currentWeights = new ConcurrentHashMap<>();
 
+    /**
+     * Increments each healthy server's credit by its weight, picks the highest, and subtracts total weight.
+     */
     @Override
     protected Server selectFrom(Cluster cluster, List<Server> healthy) {
         int totalWeight = 0;

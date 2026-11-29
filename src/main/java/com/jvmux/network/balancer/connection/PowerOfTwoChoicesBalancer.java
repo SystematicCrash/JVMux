@@ -7,8 +7,14 @@ import com.jvmux.network.model.Server;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
+/**
+ * Load balancer that samples two distinct healthy servers and picks the one with fewer active connections.
+ */
 public class PowerOfTwoChoicesBalancer extends AbstractLoadBalancer {
 
+    /**
+     * Randomly picks two distinct healthy servers and returns the one with lower active connections.
+     */
     @Override
     protected Server selectFrom(Cluster cluster, List<Server> healthy) {
         var random = ThreadLocalRandom.current();

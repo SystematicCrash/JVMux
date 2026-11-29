@@ -11,6 +11,9 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 
+/**
+ * Configuration entry mapping HTTP paths, optional prefixes, and methods to a cluster.
+ */
 @Data
 @Builder
 @NoArgsConstructor
@@ -24,6 +27,9 @@ public class RouteConfig {
     @Builder.Default
     private @NotNull List<String> methods = new ArrayList<>();
 
+    /**
+     * Parses configured HTTP method strings into an {@link EnumSet}, defaulting to ANY.
+     */
     public @NotNull EnumSet<HttpMethod> resolveMethods() {
         if (methods.isEmpty()) {
             return EnumSet.of(HttpMethod.ANY);

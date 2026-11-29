@@ -2,6 +2,9 @@ package com.jvmux.network.http.exception;
 
 import lombok.Getter;
 
+/**
+ * Unchecked exception carrying an HTTP status code without stack-trace overhead.
+ */
 @Getter
 public class HttpException extends RuntimeException {
     private final int status;
@@ -88,6 +91,9 @@ public class HttpException extends RuntimeException {
         return new HttpException(504, message, cause);
     }
 
+    /**
+     * Skips stack-trace capture to keep HTTP error creation lightweight.
+     */
     @Override
     public synchronized Throwable fillInStackTrace() {
         return this;

@@ -27,6 +27,9 @@ import java.io.IOException;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 
+/**
+ * Routes HTTP requests to healthy upstream servers, managing connections, retries, and metrics.
+ */
 public class UpstreamHandler implements AutoCloseable {
 
     private static final int MAX_ATTEMPTS = 2;
@@ -79,12 +82,18 @@ public class UpstreamHandler implements AutoCloseable {
         this.telemetry = telemetry;
     }
 
+    /**
+     * Resolves the target route and forwards the request to the matched upstream cluster.
+     */
     public @NotNull HttpResponse forward(@NotNull HttpRequest request) {
         LookupResult routeMatch = resolveRoute(request);
         request.setPath(routeMatch.resolvedPath());
         return forwardWithRetry(routeMatch.cluster(), request);
     }
 
+    /**
+     * Attempts to send the request up to MAX_ATTEMPTS times, reconnecting between failures.
+     */
     private @NotNull HttpResponse forwardWithRetry(@NotNull Cluster targetCluster, @NotNull HttpRequest request) {
         var events = telemetry.events();
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
@@ -120,6 +129,9 @@ public class UpstreamHandler implements AutoCloseable {
         throw HttpException.badGateway();
     }
 
+    /**
+     * Transforms headers, sends the request upstream, records latency, and adapts the response.
+     */
     private HttpResponse sendAndReceive(HttpRequest request) throws IOException {
         request = HttpTransformer.prepareForUpstream(request, this.currentServer, this.client);
         telemetry.injectContext(Context.current(), request);
@@ -142,6 +154,9 @@ public class UpstreamHandler implements AutoCloseable {
         );
     }
 
+    /**
+     * Looks up the request in the route tree or throws a 404/405 HttpException on miss.
+     */
     private @NotNull LookupResult resolveRoute(@NotNull HttpRequest request) {
         var lookupResult = this.routeTree.lookup(request.getMethod(), request.getPath());
         if (lookupResult.kind() == LookupKind.NOT_FOUND) {
@@ -153,6 +168,9 @@ public class UpstreamHandler implements AutoCloseable {
         return lookupResult;
     }
 
+    /**
+     * Opens or reuses a TCP connection to a load-balanced server in the target cluster.
+     */
     private void ensureConnection(@NotNull Cluster targetCluster) {
         if (this.currentCluster != targetCluster || upstreamSocket == null || upstreamSocket.isClosed()) {
             close();
@@ -189,6 +207,9 @@ public class UpstreamHandler implements AutoCloseable {
         }
     }
 
+    /**
+     * Closes the active upstream socket and decrements the server's active connection count.
+     */
     @Override
     public void close() {
         if (this.upstreamSocket != null && !this.upstreamSocket.isClosed()) {

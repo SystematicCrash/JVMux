@@ -1,5 +1,8 @@
 package com.jvmux.network.http.constant;
 
+/**
+ * Utility methods for validating HTTP status codes and resolving reason phrases.
+ */
 public final class HttpStatus {
 
     private HttpStatus() {}

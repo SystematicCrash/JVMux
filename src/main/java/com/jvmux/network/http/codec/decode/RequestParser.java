@@ -9,8 +9,14 @@ import java.util.Arrays;
 
 import static com.jvmux.network.http.constant.Constants.*;
 
+/**
+ * Decodes raw HTTP request start-line and header lines into an {@link HttpRequest}.
+ */
 public class RequestParser {
 
+    /**
+     * Parses raw request header lines and attaches the body stream to build an {@link HttpRequest}.
+     */
     public static HttpRequest parse(String[] raw, InputStream body) {
         if (raw == null || raw.length == 0) {
             throw new IllegalArgumentException("Empty HTTP request: no request-line or headers received");
@@ -29,6 +35,9 @@ public class RequestParser {
                 .build();
     }
 
+    /**
+     * Validates the request-line length, method, and HTTP version.
+     */
     private static String[] parseRequestLine(String line) {
         if (line == null || line.isEmpty()) {
             throw new IllegalArgumentException("Malformed request-line: line is empty");
@@ -63,6 +72,9 @@ public class RequestParser {
         return parts;
     }
 
+    /**
+     * Splits the request-line into method, target, and version tokens, rejecting empty tokens.
+     */
     private static String[] extractRequestLineParts(String line) {
         var parts = line.split(String.valueOf(SP), -1);
 

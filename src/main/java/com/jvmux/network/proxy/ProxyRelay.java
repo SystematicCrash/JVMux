@@ -16,6 +16,9 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 import java.net.Socket;
 
+/**
+ * Relays HTTP traffic between a downstream client socket and routed upstream servers.
+ */
 public class ProxyRelay implements Runnable, AutoCloseable {
 
     private final @NotNull UpstreamHandler upstream;
@@ -54,6 +57,9 @@ public class ProxyRelay implements Runnable, AutoCloseable {
         this.upstream = new UpstreamHandler(routeTree, this.client, loadBalancer, this.telemetry);
     }
 
+    /**
+     * Runs the client connection lifecycle and ensures both handlers are closed afterward.
+     */
     @Override
     public void run() {
         var events = telemetry.events();
@@ -67,6 +73,9 @@ public class ProxyRelay implements Runnable, AutoCloseable {
         }
     }
 
+    /**
+     * Reads client requests in a loop, forwards them upstream with tracing, and writes responses back.
+     */
     private void connectionLoop() {
         var events = telemetry.events();
         while (downstream.isConnected()) {

@@ -1,5 +1,8 @@
 package com.jvmux.network.balancer;
 
+/**
+ * Supported backend server load-balancing algorithms.
+ */
 public enum BalancingStrategy {
     ROUND_ROBIN,
     WEIGHTED_ROUND_ROBIN,

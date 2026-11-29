@@ -14,6 +14,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+/**
+ * YAML-mapped configuration for a backend cluster and its balancing strategy.
+ */
 @Data
 @Builder
 @NoArgsConstructor
@@ -26,6 +29,9 @@ public class ClusterConfig {
     @Builder.Default
     private @NotNull List<ServerConfig> servers = new ArrayList<>();
 
+    /**
+     * Resolves the configured balancing strategy name, defaulting to ROUND_ROBIN.
+     */
     public @NotNull BalancingStrategy resolveStrategy() {
         if (strategy == null || strategy.isBlank()) {
             return BalancingStrategy.ROUND_ROBIN;
@@ -42,6 +48,9 @@ public class ClusterConfig {
         }
     }
 
+    /**
+     * Validates and converts this configuration into a domain {@link Cluster}.
+     */
     public @NotNull Cluster toCluster() {
         if (name == null || name.isBlank()) {
             throw new ConfigException("Cluster name cannot be null or empty");

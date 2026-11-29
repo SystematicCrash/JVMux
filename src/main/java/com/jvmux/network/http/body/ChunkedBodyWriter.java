@@ -10,6 +10,9 @@ import java.nio.charset.StandardCharsets;
 
 import static com.jvmux.network.http.constant.Constants.*;
 
+/**
+ * Relays HTTP/1.1 chunked transfer-encoded bodies and trailing headers between streams.
+ */
 public class ChunkedBodyWriter extends BodyWriter {
 
     private final byte[] buffer = new byte[Constants.READ_BUFFER_SIZE];
@@ -18,6 +21,9 @@ public class ChunkedBodyWriter extends BodyWriter {
         super(inputStream);
     }
 
+    /**
+     * Streams chunks and trailing headers until the terminating zero-length chunk.
+     */
     @Override
     public void write(OutputStream clientOut) throws IOException {
         while (true) {
@@ -38,12 +44,18 @@ public class ChunkedBodyWriter extends BodyWriter {
         }
     }
 
+    /**
+     * Parses the hexadecimal chunk size from a chunk header line, ignoring extensions.
+     */
     private int parseChunkSize(String line) {
         int semicolonIdx = line.indexOf(SEMI_COLON);
         String hexSize = (semicolonIdx != -1) ? line.substring(0, semicolonIdx).trim() : line.trim();
         return Integer.parseInt(hexSize, 16);
     }
 
+    /**
+     * Copies a single chunk payload and its trailing CRLF to the output stream.
+     */
     private void writeChunk(int chunkSize, OutputStream clientOut) throws IOException {
         int remaining = chunkSize;
 
@@ -62,6 +74,9 @@ public class ChunkedBodyWriter extends BodyWriter {
         clientOut.flush();
     }
 
+    /**
+     * Reads a single CRLF-delimited line from the input stream.
+     */
     private static String readLine(InputStream in) throws IOException {
         StringBuilder sb = new StringBuilder();
         int b;
@@ -77,6 +92,9 @@ public class ChunkedBodyWriter extends BodyWriter {
         return sb.toString();
     }
 
+    /**
+     * Forwards optional trailer lines after the final chunk until an empty line.
+     */
     private static void pipeTrailers(InputStream in, OutputStream out) throws IOException {
         while (true) {
             String line = readLine(in);

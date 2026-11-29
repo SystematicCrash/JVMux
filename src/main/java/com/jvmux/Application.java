@@ -9,6 +9,7 @@ import com.jvmux.network.routing.Router;
 import com.jvmux.network.tcp.TCPServer;
 import com.jvmux.observability.JvmuxEventListener;
 import com.jvmux.observability.JvmuxTelemetry;
+import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -18,6 +19,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
+/**
+ * Manages the lifecycle of the JVMux TCP proxy server, routing tree, and telemetry.
+ */
 public class Application implements AutoCloseable {
 
     private final @NotNull JvmuxConfig config;
@@ -25,8 +29,15 @@ public class Application implements AutoCloseable {
     private final @NotNull JvmuxTelemetry telemetry;
     private TCPServer tcpServer;
     private ExecutorService executor;
+    /**
+     * Indicates whether the accept loop is currently active across threads.
+     */
+    @Getter
     private volatile boolean running = false;
 
+    /**
+     * Callback executed with an initialized, lifecycle-managed {@link Application}.
+     */
     @FunctionalInterface
     public interface ScopedConsumer {
         void accept(@NotNull Application app) throws Exception;
@@ -47,6 +58,9 @@ public class Application implements AutoCloseable {
         bootstrap(null);
     }
 
+    /**
+     * Loads configuration, registers a shutdown hook, and starts the proxy accept loop.
+     */
     public static void bootstrap(@Nullable String configPath) throws Exception {
         JvmuxEventListener.logBootstrapStarted();
         JvmuxConfig config = loadConfiguration(configPath);
@@ -71,6 +85,9 @@ public class Application implements AutoCloseable {
         });
     }
 
+    /**
+     * Builds routing and telemetry from config and runs the action inside an auto-closed scope.
+     */
     public static void runScoped(@NotNull JvmuxConfig config, @NotNull ScopedConsumer action) throws Exception {
         RouteTree routeTree = Router.fromConfig(config).build();
         JvmuxTelemetry telemetry = JvmuxTelemetry.fromConfig(config.getTelemetry());
@@ -79,6 +96,9 @@ public class Application implements AutoCloseable {
         }
     }
 
+    /**
+     * Runs the action inside an auto-closed application scope using a caller-provided telemetry instance.
+     */
     public static void runScoped(
             @NotNull JvmuxConfig config,
             @NotNull JvmuxTelemetry telemetry,
@@ -90,6 +110,9 @@ public class Application implements AutoCloseable {
         }
     }
 
+    /**
+     * Resolves and loads YAML configuration by CLI path, system property, env var, local file, or classpath.
+     */
     public static @NotNull JvmuxConfig loadConfiguration(@Nullable String configPath) {
         YamlConfigLoader loader = new YamlConfigLoader();
 
@@ -120,6 +143,9 @@ public class Application implements AutoCloseable {
         return loader.loadFromClasspath("jvmux.yaml");
     }
 
+    /**
+     * Binds the TCP server and dispatches accepted connections onto virtual threads until stopped.
+     */
     public void start() throws Exception {
         ListenerConfig listener = config.getListener();
         this.tcpServer = new TCPServer(listener.getHost(), listener.getPort(), listener.getBacklog());
@@ -163,10 +189,9 @@ public class Application implements AutoCloseable {
         return telemetry;
     }
 
-    public boolean isRunning() {
-        return running;
-    }
-
+    /**
+     * Stops the TCP listener, shuts down the virtual-thread executor, and closes telemetry.
+     */
     @Override
     public void close() throws Exception {
         if (!running && (tcpServer == null || tcpServer.isClosed())) {

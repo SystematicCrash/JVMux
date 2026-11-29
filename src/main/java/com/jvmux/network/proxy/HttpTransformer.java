@@ -11,8 +11,14 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 
+/**
+ * Rewrites HTTP request and response headers for upstream and downstream proxying.
+ */
 public class HttpTransformer {
 
+    /**
+     * Rewrites the Host header to the selected server and appends X-Forwarded-* headers.
+     */
     public static @NotNull HttpRequest prepareForUpstream(
             @NotNull HttpRequest request,
             @NotNull Server server,
@@ -43,6 +49,9 @@ public class HttpTransformer {
                 .build();
     }
 
+    /**
+     * Strips hop-by-hop headers and rewrites Location headers from upstream to client host.
+     */
     public static @NotNull HttpResponse prepareForDownstream(
             @NotNull HttpResponse response,
             @Nullable String requestHost,

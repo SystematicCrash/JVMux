@@ -6,6 +6,9 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/**
+ * Represents standard HTTP request methods and an internal router wildcard.
+ */
 public enum HttpMethod {
     // Internal wildcard for router matching only
     ANY("ANY"),
@@ -45,17 +48,10 @@ public enum HttpMethod {
         return this.value;
     }
 
-    /**
-     * Fast O(1) check to see if an incoming raw string is a valid HTTP verb.
-     * Zero allocations and zero exception overhead.
-     */
     public static boolean isValid(String raw) {
         return raw != null && LOOKUP.containsKey(raw);
     }
 
-    /**
-     * Safe lookup returning Optional for null safety and clean pipelines.
-     */
     public static Optional<HttpMethod> find(String raw) {
         if (raw == null || raw.isEmpty()) {
             return Optional.empty();
@@ -63,9 +59,6 @@ public enum HttpMethod {
         return Optional.ofNullable(LOOKUP.get(raw));
     }
 
-    /**
-     * Strict parser for callers expecting an explicit enum value.
-     */
     public static HttpMethod from(String raw) {
         return find(raw).orElseThrow(() ->
                 new IllegalArgumentException("Unsupported or invalid HTTP method: " + raw));

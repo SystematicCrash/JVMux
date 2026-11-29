@@ -8,6 +8,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumSet;
 
+/**
+ * Immutable route definition binding a path, optional prefix, HTTP methods, and target cluster.
+ */
 @Builder
 public record RouteSpec(
         @NotNull String path,

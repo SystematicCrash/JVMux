@@ -5,12 +5,27 @@ import lombok.Getter;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
+/**
+ * Upstream backend server tracking weight, health status, active connections, and EWMA latency.
+ */
 @Getter
 public class Server {
+    /**
+     * Smoothing factor giving 20% weight to the latest latency sample in EWMA updates.
+     */
     private static final double EWMA_ALPHA = 0.2;
 
+    /**
+     * Thread-safe count of open upstream connections currently routed to this server.
+     */
     private final AtomicInteger activeConns = new AtomicInteger(0);
+    /**
+     * Exponentially weighted moving average of upstream response latency in nanoseconds.
+     */
     private final AtomicLong responseTimeEwmaNanos = new AtomicLong(0);
+    /**
+     * Health flag updated by active probing and read across request threads.
+     */
     private volatile boolean healthy;
     private final byte weight;
     private final String host;
@@ -51,6 +66,9 @@ public class Server {
         this.activeConns.decrementAndGet();
     }
 
+    /**
+     * Updates the response-time EWMA using the given sample in nanoseconds.
+     */
     public void recordResponseTime(long responseTimeNanos) {
         this.responseTimeEwmaNanos.updateAndGet(prev ->
                 prev == 0

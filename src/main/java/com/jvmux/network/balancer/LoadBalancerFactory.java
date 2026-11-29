@@ -11,10 +11,16 @@ import com.jvmux.network.balancer.rand.RoundRobinBalancer;
 import com.jvmux.network.balancer.rand.WeightedRandomBalancer;
 import com.jvmux.network.balancer.rand.WeightedRoundRobinBalancer;
 
+/**
+ * Factory for instantiating {@link LoadBalancer} implementations from a {@link BalancingStrategy}.
+ */
 public final class LoadBalancerFactory {
 
     private LoadBalancerFactory() {}
 
+    /**
+     * Creates a load balancer instance matching the requested balancing strategy.
+     */
     public static LoadBalancer create(BalancingStrategy strategy) {
         if (strategy == null) {
             throw new IllegalArgumentException("BalancingStrategy cannot be null");

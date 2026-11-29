@@ -3,6 +3,9 @@ package com.jvmux.network.http.exception;
 import com.jvmux.network.http.model.HttpResponse;
 import org.jetbrains.annotations.NotNull;
 
+/**
+ * Converts thrown exceptions into plain-text HTTP error responses.
+ */
 public final class ErrorHandler {
 
     private static final int DEFAULT_STATUS = 500;
@@ -10,6 +13,9 @@ public final class ErrorHandler {
 
     private ErrorHandler() {}
 
+    /**
+     * Builds a plain-text HTTP response using the status and message derived from the error.
+     */
     public static @NotNull HttpResponse toResponse(@NotNull Throwable error) {
         return HttpResponse.text(statusOf(error), bodyOf(error));
     }

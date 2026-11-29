@@ -8,10 +8,19 @@ import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
+/**
+ * Load balancer that cycles sequentially through healthy servers per cluster.
+ */
 public class RoundRobinBalancer extends AbstractLoadBalancer {
 
+    /**
+     * Atomic per-cluster round-robin index counters keyed by cluster name.
+     */
     private final ConcurrentHashMap<String, AtomicInteger> pointers = new ConcurrentHashMap<>();
 
+    /**
+     * Advances the cluster's round-robin index modulo the healthy server count and returns that server.
+     */
     @Override
     protected Server selectFrom(Cluster cluster, List<Server> healthy) {
         int size = healthy.size();

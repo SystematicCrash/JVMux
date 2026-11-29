@@ -19,6 +19,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
+/**
+ * Mutable representation of an HTTP request with headers, body stream, and proxy framing.
+ */
 @Getter
 public class HttpRequest {
 
@@ -66,6 +69,9 @@ public class HttpRequest {
         return BodyWriterFactory.create(this.body, this.headers);
     }
 
+    /**
+     * Appends this proxy's identifier to the Via header.
+     */
     private void applyDefaultFraming() {
         String existingVia = getHeader(HttpHeader.VIA);
         String jvmuxVia = HttpVersion.HTTP_1_1.value() + " JVMux";
