@@ -7,6 +7,7 @@ import com.jvmux.network.proxy.ProxyRelay;
 import com.jvmux.network.routing.RouteTree;
 import com.jvmux.network.routing.Router;
 import com.jvmux.network.tcp.TCPServer;
+import com.jvmux.observability.JvmuxEventListener;
 import com.jvmux.observability.JvmuxTelemetry;
 
 import java.nio.file.Files;
@@ -34,7 +35,7 @@ public class Application implements AutoCloseable {
         this.config = config;
         this.routeTree = routeTree;
         this.telemetry = telemetry;
-        this.telemetry.onRuntimeInitialized(config);
+        this.telemetry.events().onRuntimeInitialized(config);
     }
 
     public static void bootstrap() throws Exception {
@@ -42,14 +43,14 @@ public class Application implements AutoCloseable {
     }
 
     public static void bootstrap(String configPath) throws Exception {
-        JvmuxTelemetry.logBootstrapStarted();
+        JvmuxEventListener.logBootstrapStarted();
         JvmuxConfig config = loadConfiguration(configPath);
         runScoped(config, app -> {
             Thread shutdownHook = Thread.ofVirtual().unstarted(() -> {
                 try {
                     app.close();
                 } catch (Exception e) {
-                    app.telemetry.onShutdownError("shutdown hook", e);
+                    app.telemetry.events().onShutdownError("shutdown hook", e);
                 }
             });
             Runtime.getRuntime().addShutdownHook(shutdownHook);
@@ -89,29 +90,29 @@ public class Application implements AutoCloseable {
         YamlConfigLoader loader = new YamlConfigLoader();
 
         if (configPath != null && !configPath.isBlank()) {
-            JvmuxTelemetry.logConfigSource("CLI argument", configPath);
+            JvmuxEventListener.logConfigSource("CLI argument", configPath);
             return loader.load(Path.of(configPath));
         }
 
         String sysProp = System.getProperty("jvmux.config");
         if (sysProp != null && !sysProp.isBlank()) {
-            JvmuxTelemetry.logConfigSource("system property jvmux.config", sysProp);
+            JvmuxEventListener.logConfigSource("system property jvmux.config", sysProp);
             return loader.load(Path.of(sysProp));
         }
 
         String envVar = System.getenv("JVMUX_CONFIG");
         if (envVar != null && !envVar.isBlank()) {
-            JvmuxTelemetry.logConfigSource("JVMUX_CONFIG environment variable", envVar);
+            JvmuxEventListener.logConfigSource("JVMUX_CONFIG environment variable", envVar);
             return loader.load(Path.of(envVar));
         }
 
         Path localFile = Path.of("jvmux.yaml");
         if (Files.exists(localFile)) {
-            JvmuxTelemetry.logConfigSource("local file", localFile.toAbsolutePath().toString());
+            JvmuxEventListener.logConfigSource("local file", localFile.toAbsolutePath().toString());
             return loader.load(localFile);
         }
 
-        JvmuxTelemetry.logConfigSource("classpath resource", "jvmux.yaml");
+        JvmuxEventListener.logConfigSource("classpath resource", "jvmux.yaml");
         return loader.loadFromClasspath("jvmux.yaml");
     }
 
@@ -121,7 +122,7 @@ public class Application implements AutoCloseable {
         this.executor = Executors.newVirtualThreadPerTaskExecutor();
         this.running = true;
 
-        telemetry.onListenerStarted(listener.getHost(), tcpServer.getPort(), listener.getBacklog());
+        telemetry.events().onListenerStarted(listener.getHost(), tcpServer.getPort(), listener.getBacklog());
 
         while (running && !tcpServer.isClosed()) {
             try {
@@ -130,14 +131,14 @@ public class Application implements AutoCloseable {
                     try (var proxy = new ProxyRelay(socket, routeTree, telemetry)) {
                         proxy.run();
                     } catch (Exception e) {
-                        telemetry.onAcceptError(e);
+                        telemetry.events().onAcceptError(e);
                     }
                 });
             } catch (Exception e) {
                 if (!running || tcpServer.isClosed()) {
                     break;
                 }
-                telemetry.onAcceptError(e);
+                telemetry.events().onAcceptError(e);
             }
         }
     }
@@ -168,7 +169,7 @@ public class Application implements AutoCloseable {
             telemetry.close();
             return;
         }
-        telemetry.onShutdownStarted();
+        telemetry.events().onShutdownStarted();
         this.running = false;
         if (tcpServer != null && !tcpServer.isClosed()) {
             tcpServer.close();
@@ -178,6 +179,6 @@ public class Application implements AutoCloseable {
             executor.awaitTermination(500, TimeUnit.MILLISECONDS);
         }
         telemetry.close();
-        telemetry.onShutdownCompleted();
+        telemetry.events().onShutdownCompleted();
     }
 }

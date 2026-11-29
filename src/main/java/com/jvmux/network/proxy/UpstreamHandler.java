@@ -19,6 +19,7 @@ import com.jvmux.observability.JvmuxTelemetry;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
+import lombok.Getter;
 
 import java.io.IOException;
 import java.net.Socket;
@@ -33,8 +34,10 @@ public class UpstreamHandler implements AutoCloseable {
     private final Client client;
     private final LoadBalancer loadBalancer;
     private final JvmuxTelemetry telemetry;
+    @Getter
     private Cluster currentCluster;
     private Socket upstreamSocket;
+    @Getter
     private Server currentServer;
     private StreamPair pipe;
 
@@ -58,32 +61,11 @@ public class UpstreamHandler implements AutoCloseable {
         this(routeTree, clientContext, LoadBalancerFactory.create(strategy), JvmuxTelemetry.noop());
     }
 
-    public UpstreamHandler(
-            RouteTree routeTree,
-            Client clientContext,
-            BalancingStrategy strategy,
-            JvmuxTelemetry telemetry
-    ) {
-        this(routeTree, clientContext, LoadBalancerFactory.create(strategy), telemetry);
-    }
-
-    public UpstreamHandler(RouteTree routeTree, Client clientContext) {
-        this(routeTree, clientContext, JvmuxTelemetry.noop());
-    }
-
     public UpstreamHandler(RouteTree routeTree, Client clientContext, JvmuxTelemetry telemetry) {
         this.routeTree = routeTree;
         this.client = clientContext;
         this.loadBalancer = null;
         this.telemetry = Objects.requireNonNull(telemetry, "telemetry cannot be null");
-    }
-
-    public Cluster getCurrentCluster() {
-        return currentCluster;
-    }
-
-    public Server getCurrentServer() {
-        return currentServer;
     }
 
     public HttpResponse forward(HttpRequest request) {
@@ -92,6 +74,7 @@ public class UpstreamHandler implements AutoCloseable {
     }
 
     private HttpResponse forwardWithRetry(Cluster targetCluster, HttpRequest request) {
+        var events = telemetry.events();
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             ensureConnection(targetCluster);
 
@@ -103,18 +86,18 @@ public class UpstreamHandler implements AutoCloseable {
                 double durationMs = (System.nanoTime() - attemptStart) / 1_000_000.0;
 
                 if (response != null) {
-                    telemetry.onUpstreamAttemptSuccess(targetCluster, this.currentServer, upstreamSpan, response.getStatus(), durationMs);
+                    events.onUpstreamAttemptSuccess(targetCluster, this.currentServer, upstreamSpan, response.getStatus(), durationMs);
                     return response;
                 }
 
-                telemetry.onUpstreamEmptyResponse(targetCluster, this.currentServer, upstreamSpan, attempt, MAX_ATTEMPTS, durationMs);
+                events.onUpstreamEmptyResponse(targetCluster, this.currentServer, attempt, MAX_ATTEMPTS, durationMs);
             } catch (IOException e) {
                 double durationMs = (System.nanoTime() - attemptStart) / 1_000_000.0;
                 if (attempt == MAX_ATTEMPTS) {
-                    telemetry.onUpstreamExhausted(targetCluster, this.currentServer, upstreamSpan, durationMs, e);
+                    events.onUpstreamExhausted(targetCluster, this.currentServer, upstreamSpan, durationMs, e);
                     throw HttpException.badGateway("Failed communicating with upstream backend", e);
                 }
-                telemetry.onUpstreamAttemptRetry(targetCluster, this.currentServer, upstreamSpan, attempt, MAX_ATTEMPTS, durationMs, e);
+                events.onUpstreamAttemptRetry(targetCluster, this.currentServer, upstreamSpan, attempt, MAX_ATTEMPTS, durationMs, e);
             } finally {
                 upstreamSpan.end();
             }
@@ -177,7 +160,7 @@ public class UpstreamHandler implements AutoCloseable {
                 throw HttpException.badGateway("No healthy servers in cluster: " + targetCluster.name(), e);
             }
 
-            telemetry.onUpstreamSelected(targetCluster, this.currentServer);
+            telemetry.events().onUpstreamSelected(targetCluster, this.currentServer);
 
             try {
                 this.upstreamSocket = TCPClient.connect(

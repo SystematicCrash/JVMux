@@ -1,6 +1,6 @@
 package com.jvmux;
 
-import com.jvmux.observability.JvmuxTelemetry;
+import com.jvmux.observability.JvmuxEventListener;
 
 public class Main {
 
@@ -9,7 +9,7 @@ public class Main {
         try {
             Application.bootstrap(configPath);
         } catch (Exception e) {
-            JvmuxTelemetry.logStartupFailure(e);
+            JvmuxEventListener.logStartupFailure(e);
             throw e;
         }
     }

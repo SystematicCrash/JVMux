@@ -23,10 +23,6 @@ public class ProxyRelay implements Runnable, AutoCloseable {
     private final Client client;
     private final JvmuxTelemetry telemetry;
 
-    public ProxyRelay(Socket clientSocket, RouteTree routeTree) throws IOException {
-        this(clientSocket, routeTree, JvmuxTelemetry.noop());
-    }
-
     public ProxyRelay(Socket clientSocket, RouteTree routeTree, JvmuxTelemetry telemetry) throws IOException {
         this.client = Client.from(clientSocket);
         this.telemetry = Objects.requireNonNull(telemetry, "telemetry cannot be null");
@@ -45,37 +41,28 @@ public class ProxyRelay implements Runnable, AutoCloseable {
         this.upstream = new UpstreamHandler(routeTree, this.client, loadBalancer, this.telemetry);
     }
 
-    public ProxyRelay(Socket clientSocket, RouteTree routeTree, BalancingStrategy strategy) throws IOException {
-        this(clientSocket, routeTree, strategy, JvmuxTelemetry.noop());
-    }
-
-    public ProxyRelay(Socket clientSocket, RouteTree routeTree, BalancingStrategy strategy, JvmuxTelemetry telemetry) throws IOException {
-        this.client = Client.from(clientSocket);
-        this.telemetry = Objects.requireNonNull(telemetry, "telemetry cannot be null");
-        this.downstream = new DownstreamHandler(clientSocket);
-        this.upstream = new UpstreamHandler(routeTree, this.client, strategy, this.telemetry);
-    }
-
     @Override
     public void run() {
-        telemetry.onConnectionOpened(client);
+        var events = telemetry.events();
+        events.onConnectionOpened(client);
         try (this) {
             connectionLoop();
         } catch (Exception e) {
-            telemetry.onConnectionFailure(client, e);
+            events.onConnectionFailure(client, e);
         } finally {
-            telemetry.onConnectionClosed(client);
+            events.onConnectionClosed(client);
         }
     }
 
     private void connectionLoop() {
+        var events = telemetry.events();
         while (downstream.isConnected()) {
             HttpRequest request;
             try {
                 request = downstream.receiveOrThrow();
             } catch (Exception e) {
                 int status = ErrorHandler.statusOf(e);
-                telemetry.onDownstreamError(client, e, status);
+                events.onDownstreamError(client, e, status);
                 downstream.forwardErr(ErrorHandler.toResponse(e));
                 break;
             }
@@ -92,7 +79,7 @@ public class ProxyRelay implements Runnable, AutoCloseable {
                 HttpResponse response = upstream.forward(request);
                 double durationMs = (System.nanoTime() - startNanos) / 1_000_000.0;
 
-                telemetry.onRequestCompleted(
+                events.onRequestCompleted(
                         request,
                         response,
                         client,
@@ -111,7 +98,7 @@ public class ProxyRelay implements Runnable, AutoCloseable {
                 double durationMs = (System.nanoTime() - startNanos) / 1_000_000.0;
                 int status = ErrorHandler.statusOf(e);
 
-                telemetry.onRequestFailed(
+                events.onRequestFailed(
                         request,
                         client,
                         upstream.getCurrentCluster(),
