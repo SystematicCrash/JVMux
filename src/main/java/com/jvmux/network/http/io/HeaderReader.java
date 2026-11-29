@@ -1,6 +1,8 @@
 package com.jvmux.network.http.io;
 
 import com.jvmux.network.http.exception.HttpException;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 
 import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
@@ -13,9 +15,8 @@ import static com.jvmux.network.http.constant.Constants.*;
 /**
  * Reads raw HTTP start-line and header blocks terminated by CRLFCRLF from a stream.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class HeaderReader {
-
-    private HeaderReader() {}
 
     /**
      * Reads bytes up to the CRLFCRLF delimiter and returns split header lines, or null on clean EOF.

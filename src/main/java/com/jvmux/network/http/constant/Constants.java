@@ -1,13 +1,15 @@
 package com.jvmux.network.http.constant;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 import java.util.Set;
 
 /**
  * Defines protocol delimiters, size limits, and validation sets for HTTP processing.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class Constants {
-
-    private Constants() {}
 
     // Primitives for fast byte-level stream inspection
     public static final char CR = '\r';

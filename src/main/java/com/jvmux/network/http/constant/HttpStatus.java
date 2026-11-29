@@ -1,11 +1,13 @@
 package com.jvmux.network.http.constant;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 /**
  * Utility methods for validating HTTP status codes and resolving reason phrases.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class HttpStatus {
-
-    private HttpStatus() {}
 
     public static boolean isValid(int status) {
         return status <= 599 && status >= 100;

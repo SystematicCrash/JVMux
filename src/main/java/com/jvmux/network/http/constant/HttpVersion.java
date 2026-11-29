@@ -1,5 +1,7 @@
 package com.jvmux.network.http.constant;
 
+import lombok.AllArgsConstructor;
+
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Optional;
@@ -9,6 +11,7 @@ import java.util.stream.Collectors;
 /**
  * Supported and recognized HTTP protocol versions.
  */
+@AllArgsConstructor
 public enum HttpVersion {
     HTTP_1_0("HTTP/1.0"),
     HTTP_1_1("HTTP/1.1"),
@@ -23,10 +26,6 @@ public enum HttpVersion {
                     HttpVersion::value,
                     Function.identity()
             ));
-
-    HttpVersion(String value) {
-        this.value = value;
-    }
 
     public String value() {
         return this.value;

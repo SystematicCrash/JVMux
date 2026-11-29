@@ -40,6 +40,7 @@ import io.opentelemetry.sdk.resources.Resource;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
 import io.opentelemetry.sdk.trace.SdkTracerProviderBuilder;
 import io.opentelemetry.sdk.trace.export.BatchSpanProcessor;
+import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -96,7 +97,9 @@ public final class JvmuxTelemetry implements AutoCloseable {
         }
     };
 
+    @Getter
     private final @NotNull OpenTelemetry openTelemetry;
+    @Getter
     private final @NotNull Tracer tracer;
     private final boolean propagateTraceHeaders;
     private final @Nullable OpenTelemetrySdk managedSdk;
@@ -255,14 +258,6 @@ public final class JvmuxTelemetry implements AutoCloseable {
 
     public @NotNull JvmuxEventListener events() {
         return eventListener;
-    }
-
-    public @NotNull OpenTelemetry getOpenTelemetry() {
-        return openTelemetry;
-    }
-
-    public @NotNull Tracer getTracer() {
-        return tracer;
     }
 
     /**

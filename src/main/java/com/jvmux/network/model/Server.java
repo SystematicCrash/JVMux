@@ -1,6 +1,7 @@
 package com.jvmux.network.model;
 
 import lombok.Getter;
+import lombok.Setter;
 
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -26,6 +27,7 @@ public class Server {
     /**
      * Health flag updated by active probing and read across request threads.
      */
+    @Setter
     private volatile boolean healthy;
     private final byte weight;
     private final String host;
@@ -47,10 +49,6 @@ public class Server {
 
     public Server(String host, int port, byte weight, boolean healthy) {
         this(host, port, weight);
-        this.healthy = healthy;
-    }
-
-    public void setHealthy(boolean healthy) {
         this.healthy = healthy;
     }
 

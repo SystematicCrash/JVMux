@@ -1,6 +1,8 @@
 package com.jvmux.network.http.body;
 
 import com.jvmux.network.http.constant.HttpHeader;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 
 import java.io.InputStream;
 import java.util.Map;
@@ -10,9 +12,8 @@ import java.util.Optional;
 /**
  * Selects and instantiates the appropriate {@link BodyWriter} from HTTP headers.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class BodyWriterFactory {
-
-    private BodyWriterFactory() {}
 
     /**
      * Creates a body writer matching chunked or fixed-length framing headers, if present.

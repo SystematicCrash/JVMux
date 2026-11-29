@@ -1,11 +1,13 @@
 package com.jvmux.network.http.constant;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 /**
  * Standard lowercase HTTP header name constants.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class HttpHeader {
-
-    private HttpHeader() {}
 
     public static final String CONNECTION          = "connection";
     public static final String CONTENT_LENGTH      = "content-length";

@@ -10,13 +10,14 @@ import com.jvmux.network.balancer.rand.RandomBalancer;
 import com.jvmux.network.balancer.rand.RoundRobinBalancer;
 import com.jvmux.network.balancer.rand.WeightedRandomBalancer;
 import com.jvmux.network.balancer.rand.WeightedRoundRobinBalancer;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 
 /**
  * Factory for instantiating {@link LoadBalancer} implementations from a {@link BalancingStrategy}.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class LoadBalancerFactory {
-
-    private LoadBalancerFactory() {}
 
     /**
      * Creates a load balancer instance matching the requested balancing strategy.

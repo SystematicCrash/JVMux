@@ -1,5 +1,7 @@
 package com.jvmux.network.http.constant;
 
+import lombok.AllArgsConstructor;
+
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Optional;
@@ -9,6 +11,7 @@ import java.util.stream.Collectors;
 /**
  * Represents standard HTTP request methods and an internal router wildcard.
  */
+@AllArgsConstructor
 public enum HttpMethod {
     // Internal wildcard for router matching only
     ANY("ANY"),
@@ -34,10 +37,6 @@ public enum HttpMethod {
                     HttpMethod::value,
                     Function.identity()
             ));
-
-    HttpMethod(String value) {
-        this.value = value;
-    }
 
     public String value() {
         return this.value;

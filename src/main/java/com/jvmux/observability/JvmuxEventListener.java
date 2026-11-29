@@ -8,6 +8,8 @@ import com.jvmux.network.model.Client;
 import com.jvmux.network.model.Cluster;
 import com.jvmux.network.model.Server;
 import io.opentelemetry.api.trace.Span;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -21,6 +23,7 @@ import java.util.Locale;
  * Centralized event listener responsible for emitting structured Log4j 2 logs
  * alongside OpenTelemetry span attributes and metrics via {@link JvmuxTelemetry}.
  */
+@AllArgsConstructor(access = AccessLevel.PACKAGE)
 public final class JvmuxEventListener {
 
     private static final Logger lifecycleLog = LogManager.getLogger("com.jvmux.lifecycle");
@@ -29,11 +32,6 @@ public final class JvmuxEventListener {
 
     private final @NotNull JvmuxTelemetry telemetry;
     private final boolean includeStackTrace;
-
-    JvmuxEventListener(@NotNull JvmuxTelemetry telemetry, boolean includeStackTrace) {
-        this.telemetry = telemetry;
-        this.includeStackTrace = includeStackTrace;
-    }
 
     /* Pre-runtime Bootstrap Events */
 

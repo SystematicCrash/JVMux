@@ -24,8 +24,11 @@ import java.util.concurrent.TimeUnit;
  */
 public class Application implements AutoCloseable {
 
+    @Getter
     private final @NotNull JvmuxConfig config;
+    @Getter
     private final @NotNull RouteTree routeTree;
+    @Getter
     private final @NotNull JvmuxTelemetry telemetry;
     private TCPServer tcpServer;
     private ExecutorService executor;
@@ -175,18 +178,6 @@ public class Application implements AutoCloseable {
 
     public int getPort() {
         return tcpServer != null ? tcpServer.getPort() : -1;
-    }
-
-    public @NotNull JvmuxConfig getConfig() {
-        return config;
-    }
-
-    public @NotNull RouteTree getRouteTree() {
-        return routeTree;
-    }
-
-    public @NotNull JvmuxTelemetry getTelemetry() {
-        return telemetry;
     }
 
     /**

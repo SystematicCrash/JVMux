@@ -1,5 +1,8 @@
 package com.jvmux.network.proxy;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -14,11 +17,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class MockUpstreamServer implements AutoCloseable {
+    @Getter
     private final String id;
     private final ServerSocket serverSocket;
     private final ExecutorService executor;
     private final AtomicInteger requestCount = new AtomicInteger(0);
     private final AtomicBoolean shouldFail = new AtomicBoolean(false);
+    @Setter
     private volatile long delayMs = 0;
     private volatile boolean running = true;
 
@@ -89,10 +94,6 @@ public class MockUpstreamServer implements AutoCloseable {
         } catch (IOException ignored) {}
     }
 
-    public String getId() {
-        return id;
-    }
-
     public String getHost() {
         return "127.0.0.1";
     }
@@ -107,10 +108,6 @@ public class MockUpstreamServer implements AutoCloseable {
 
     public void setShouldFail(boolean fail) {
         this.shouldFail.set(fail);
-    }
-
-    public void setDelayMs(long delayMs) {
-        this.delayMs = delayMs;
     }
 
     @Override
