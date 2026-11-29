@@ -1,28 +1,24 @@
 package com.jvmux.network.model;
 
 import com.jvmux.network.balancer.BalancingStrategy;
+import org.jetbrains.annotations.NotNull;
 
-import java.util.Objects;
 import java.util.Set;
 
 public record Cluster(
-        String name,
-        Set<Server> servers,
-        BalancingStrategy strategy
+        @NotNull String name,
+        @NotNull Set<Server> servers,
+        @NotNull BalancingStrategy strategy
 ) {
-    public Cluster(String name, Set<Server> servers) {
+    public Cluster(@NotNull String name, @NotNull Set<Server> servers) {
         this(name, servers, BalancingStrategy.ROUND_ROBIN);
     }
 
     public Cluster {
-        Objects.requireNonNull(name, "Cluster name cannot be null");
-        servers = servers != null ? Set.copyOf(servers) : Set.of();
-        if (strategy == null) {
-            strategy = BalancingStrategy.ROUND_ROBIN;
-        }
+        servers = Set.copyOf(servers);
     }
 
-    public Server getRandomServer() {
+    public @NotNull Server getRandomServer() {
         return new Server("localhost", 1234, (byte) 5);
     }
 }

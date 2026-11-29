@@ -11,10 +11,11 @@ import io.opentelemetry.api.trace.Span;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.Locale;
-import java.util.Objects;
 
 /**
  * Centralized event listener responsible for emitting structured Log4j 2 logs
@@ -26,11 +27,11 @@ public final class JvmuxEventListener {
     private static final Logger accessLog = LogManager.getLogger("com.jvmux.access");
     private static final Logger upstreamLog = LogManager.getLogger("com.jvmux.upstream");
 
-    private final JvmuxTelemetry telemetry;
+    private final @NotNull JvmuxTelemetry telemetry;
     private final boolean includeStackTrace;
 
-    JvmuxEventListener(JvmuxTelemetry telemetry, boolean includeStackTrace) {
-        this.telemetry = Objects.requireNonNull(telemetry, "telemetry cannot be null");
+    JvmuxEventListener(@NotNull JvmuxTelemetry telemetry, boolean includeStackTrace) {
+        this.telemetry = telemetry;
         this.includeStackTrace = includeStackTrace;
     }
 
@@ -40,11 +41,11 @@ public final class JvmuxEventListener {
         lifecycleLog.info("Bootstrapping JVMux...");
     }
 
-    public static void logConfigSource(String source, String location) {
+    public static void logConfigSource(@NotNull String source, @NotNull String location) {
         lifecycleLog.info("Loading configuration from {}: {}", source, location);
     }
 
-    public static void logStartupFailure(Throwable error) {
+    public static void logStartupFailure(@NotNull Throwable error) {
         logError(lifecycleLog, Level.FATAL, Boolean.getBoolean("jvmux.log.stacktrace"), error,
                 "JVMux failed to start cleanly");
     }
@@ -53,11 +54,11 @@ public final class JvmuxEventListener {
         lifecycleLog.info("OpenTelemetry telemetry is disabled via configuration");
     }
 
-    static void logOtlpConfigured(String serviceName, String endpoint) {
+    static void logOtlpConfigured(@NotNull String serviceName, @NotNull String endpoint) {
         lifecycleLog.info("Configuring OTLP gRPC exporters for service '{}' -> endpoint '{}'", serviceName, endpoint);
     }
 
-    static void logLocalTelemetryMode(String serviceName) {
+    static void logLocalTelemetryMode(@NotNull String serviceName) {
         lifecycleLog.info("OpenTelemetry SDK initialized in local mode for service '{}' (no OTLP endpoint configured)", serviceName);
     }
 
@@ -65,25 +66,25 @@ public final class JvmuxEventListener {
         lifecycleLog.info("Shutting down OpenTelemetry SDK and flushing pending telemetry");
     }
 
-    static void logTelemetryShutdownError(Throwable error) {
+    static void logTelemetryShutdownError(@NotNull Throwable error) {
         logError(lifecycleLog, Level.WARN, Boolean.getBoolean("jvmux.log.stacktrace"), error,
                 "Error shutting down OpenTelemetry SDK cleanly");
     }
 
     /* Runtime Lifecycle Events */
 
-    public void onRuntimeInitialized(JvmuxConfig config) {
+    public void onRuntimeInitialized(@NotNull JvmuxConfig config) {
         lifecycleLog.info("Initialized JVMux runtime (clusters={}, routes={}, telemetryEnabled={})",
                 config.getClusters().size(),
                 config.getRoutes().size(),
-                config.getTelemetry() != null && config.getTelemetry().isEnabled());
+                config.getTelemetry().isEnabled());
     }
 
-    public void onListenerStarted(String host, int port, int backlog) {
+    public void onListenerStarted(@NotNull String host, int port, int backlog) {
         lifecycleLog.info("JVMux is up and running on {}:{} (backlog={})", host, port, backlog);
     }
 
-    public void onAcceptError(Throwable error) {
+    public void onAcceptError(@NotNull Throwable error) {
         logError(lifecycleLog, Level.ERROR, includeStackTrace, error,
                 "Error accepting incoming client connection");
     }
@@ -96,57 +97,54 @@ public final class JvmuxEventListener {
         lifecycleLog.info("JVMux shutdown complete");
     }
 
-    public void onShutdownError(String context, Throwable error) {
+    public void onShutdownError(@NotNull String context, @NotNull Throwable error) {
         logError(lifecycleLog, Level.ERROR, includeStackTrace, error,
                 "Error during shutdown ({})", context);
     }
 
     /* Connection & Proxy Request Boundary Events */
 
-    public void onConnectionOpened(Client client) {
+    public void onConnectionOpened(@NotNull Client client) {
         telemetry.recordActiveConnectionDelta(1);
         lifecycleLog.debug("Client connection opened: {}:{}", client.clientIp(), client.clientPort());
     }
 
-    public void onConnectionClosed(Client client) {
+    public void onConnectionClosed(@NotNull Client client) {
         telemetry.recordActiveConnectionDelta(-1);
         lifecycleLog.debug("Client connection closed: {}:{}", client.clientIp(), client.clientPort());
     }
 
-    public void onConnectionFailure(Client client, Throwable error) {
+    public void onConnectionFailure(@NotNull Client client, @NotNull Throwable error) {
         logError(lifecycleLog, Level.ERROR, includeStackTrace, error,
                 "Unhandled failure in proxy relay for client {}:{}",
                 client.clientIp(), client.clientPort());
     }
 
-    public void onDownstreamError(Client client, Throwable error, int statusCode) {
+    public void onDownstreamError(@NotNull Client client, @NotNull Throwable error, int statusCode) {
         telemetry.recordMalformedRequest(statusCode);
         if (statusCode >= 500) {
             logError(accessLog, Level.ERROR, includeStackTrace, error,
                     "Downstream I/O error -> {} client={}", statusCode, client.clientIp());
-        } else {
-            accessLog.warn("Malformed downstream request -> {} client={} reason={}",
-                    statusCode, client.clientIp(), errorSummary(error));
+            return;
         }
+        accessLog.warn("Malformed downstream request -> {} client={} reason={}",
+                statusCode, client.clientIp(), errorSummary(error));
     }
 
     public void onRequestCompleted(
-            HttpRequest request,
-            HttpResponse response,
-            Client client,
-            Cluster cluster,
-            Server server,
-            Span serverSpan,
+            @NotNull HttpRequest request,
+            @NotNull HttpResponse response,
+            @NotNull Client client,
+            @NotNull Cluster cluster,
+            @NotNull Server server,
+            @NotNull Span serverSpan,
             double durationMs
     ) {
-        String clusterName = cluster != null ? cluster.name() : "none";
-        String upstreamUrl = server != null ? server.getUrl() : "none";
-
         serverSpan.setAttribute(JvmuxTelemetry.ATTR_HTTP_STATUS, (long) response.getStatus());
-        serverSpan.setAttribute(JvmuxTelemetry.ATTR_CLUSTER, clusterName);
+        serverSpan.setAttribute(JvmuxTelemetry.ATTR_CLUSTER, cluster.name());
 
         telemetry.injectResponseTraceHeaders(serverSpan.getSpanContext(), response, durationMs);
-        telemetry.recordProxyRequest(request, response.getStatus(), clusterName, "found", durationMs);
+        telemetry.recordProxyRequest(request, response.getStatus(), cluster.name(), "found", durationMs);
 
         accessLog.info("{} {} -> {} ({} ms) client={} cluster={} upstream={}",
                 request.getMethod(),
@@ -154,17 +152,17 @@ public final class JvmuxEventListener {
                 response.getStatus(),
                 String.format(Locale.ROOT, "%.2f", durationMs),
                 client.clientIp(),
-                clusterName,
-                upstreamUrl);
+                cluster.name(),
+                server.getUrl());
     }
 
     public void onRequestFailed(
-            HttpRequest request,
-            Client client,
-            Cluster cluster,
-            Server server,
-            Span serverSpan,
-            Throwable error,
+            @NotNull HttpRequest request,
+            @NotNull Client client,
+            @Nullable Cluster cluster,
+            @Nullable Server server,
+            @NotNull Span serverSpan,
+            @NotNull Throwable error,
             int statusCode,
             double durationMs
     ) {
@@ -183,22 +181,28 @@ public final class JvmuxEventListener {
                     request.getMethod(), request.getPath(), statusCode,
                     String.format(Locale.ROOT, "%.2f", durationMs),
                     client.clientIp(), clusterName, upstreamUrl);
-        } else {
-            accessLog.warn("{} {} -> {} ({} ms) client={} reason={}",
-                    request.getMethod(), request.getPath(), statusCode,
-                    String.format(Locale.ROOT, "%.2f", durationMs),
-                    client.clientIp(), errorSummary(error));
+            return;
         }
+        accessLog.warn("{} {} -> {} ({} ms) client={} reason={}",
+                request.getMethod(), request.getPath(), statusCode,
+                String.format(Locale.ROOT, "%.2f", durationMs),
+                client.clientIp(), errorSummary(error));
     }
 
     /* Upstream & Load Balancing Events */
 
-    public void onUpstreamSelected(Cluster cluster, Server server) {
+    public void onUpstreamSelected(@NotNull Cluster cluster, @NotNull Server server) {
         upstreamLog.debug("Selected upstream {} in cluster '{}' (strategy={}, activeConns={})",
                 server.getUrl(), cluster.name(), cluster.strategy(), server.getActiveConns());
     }
 
-    public void onUpstreamAttemptSuccess(Cluster cluster, Server server, Span upstreamSpan, int statusCode, double durationMs) {
+    public void onUpstreamAttemptSuccess(
+            @NotNull Cluster cluster,
+            @NotNull Server server,
+            @NotNull Span upstreamSpan,
+            int statusCode,
+            double durationMs
+    ) {
         upstreamSpan.setAttribute(JvmuxTelemetry.ATTR_HTTP_STATUS, (long) statusCode);
         telemetry.recordUpstreamAttempt(cluster, server, "success", durationMs);
         upstreamLog.debug("Upstream HTTP {} from {} in {} ms (cluster='{}')",
@@ -206,65 +210,67 @@ public final class JvmuxEventListener {
     }
 
     public void onUpstreamEmptyResponse(
-            Cluster cluster,
-            Server server,
+            @NotNull Cluster cluster,
+            @NotNull Server server,
             int attempt,
             int maxAttempts,
             double durationMs
     ) {
         telemetry.recordUpstreamAttempt(cluster, server, "empty_response", durationMs);
         upstreamLog.warn("Upstream server {} returned empty response (attempt {}/{}, cluster='{}')",
-                server != null ? server.getUrl() : "unknown", attempt, maxAttempts, cluster.name());
+                server.getUrl(), attempt, maxAttempts, cluster.name());
     }
 
     public void onUpstreamAttemptRetry(
-            Cluster cluster,
-            Server server,
-            Span upstreamSpan,
+            @NotNull Cluster cluster,
+            @NotNull Server server,
+            @NotNull Span upstreamSpan,
             int attempt,
             int maxAttempts,
             double durationMs,
-            Throwable error
+            @NotNull Throwable error
     ) {
         JvmuxTelemetry.recordSpanError(upstreamSpan, error);
         telemetry.recordUpstreamAttempt(cluster, server, "io_error", durationMs);
         telemetry.recordUpstreamRetry(cluster);
         upstreamLog.warn("Upstream I/O failure on attempt {}/{} for cluster '{}' (server={}); retrying: {}",
-                attempt, maxAttempts, cluster.name(),
-                server != null ? server.getUrl() : "unknown", errorSummary(error));
+                attempt, maxAttempts, cluster.name(), server.getUrl(), errorSummary(error));
     }
 
-    public void onUpstreamExhausted(Cluster cluster, Server server, Span upstreamSpan, double durationMs, Throwable error) {
+    public void onUpstreamExhausted(
+            @NotNull Cluster cluster,
+            @NotNull Server server,
+            @NotNull Span upstreamSpan,
+            double durationMs,
+            @NotNull Throwable error
+    ) {
         JvmuxTelemetry.recordSpanError(upstreamSpan, error);
         telemetry.recordUpstreamAttempt(cluster, server, "io_error", durationMs);
     }
 
     private static void logError(
-            Logger logger,
-            Level level,
+            @NotNull Logger logger,
+            @NotNull Level level,
             boolean includeStackTrace,
-            Throwable error,
-            String basePattern,
+            @NotNull Throwable error,
+            @NotNull String basePattern,
             Object... baseArgs
     ) {
         String pattern = basePattern + " error={}";
         String summary = errorSummary(error);
-        if (includeStackTrace && error != null) {
+        if (includeStackTrace) {
             Object[] params = Arrays.copyOf(baseArgs, baseArgs.length + 2);
             params[baseArgs.length] = summary;
             params[baseArgs.length + 1] = error;
             logger.log(level, pattern, params);
-        } else {
-            Object[] params = Arrays.copyOf(baseArgs, baseArgs.length + 1);
-            params[baseArgs.length] = summary;
-            logger.log(level, pattern, params);
+            return;
         }
+        Object[] params = Arrays.copyOf(baseArgs, baseArgs.length + 1);
+        params[baseArgs.length] = summary;
+        logger.log(level, pattern, params);
     }
 
-    private static String errorSummary(Throwable error) {
-        if (error == null) {
-            return "unknown";
-        }
+    private static @NotNull String errorSummary(@NotNull Throwable error) {
         String type = error.getClass().getSimpleName();
         String msg = error.getMessage();
         StringBuilder sb = new StringBuilder(type);
@@ -282,7 +288,7 @@ public final class JvmuxEventListener {
         return sb.toString();
     }
 
-    private static String classifyRouteStatus(Throwable error, int status) {
+    private static @NotNull String classifyRouteStatus(@NotNull Throwable error, int status) {
         if (error instanceof HttpException) {
             if (status == 404) return "not_found";
             if (status == 405) return "method_not_allowed";

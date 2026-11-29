@@ -9,29 +9,34 @@ import com.jvmux.network.routing.Router;
 import com.jvmux.network.tcp.TCPServer;
 import com.jvmux.observability.JvmuxEventListener;
 import com.jvmux.observability.JvmuxTelemetry;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 public class Application implements AutoCloseable {
 
-    private final JvmuxConfig config;
-    private final RouteTree routeTree;
-    private final JvmuxTelemetry telemetry;
+    private final @NotNull JvmuxConfig config;
+    private final @NotNull RouteTree routeTree;
+    private final @NotNull JvmuxTelemetry telemetry;
     private TCPServer tcpServer;
     private ExecutorService executor;
     private volatile boolean running = false;
 
     @FunctionalInterface
     public interface ScopedConsumer {
-        void accept(Application app) throws Exception;
+        void accept(@NotNull Application app) throws Exception;
     }
 
-    private Application(JvmuxConfig config, RouteTree routeTree, JvmuxTelemetry telemetry) {
+    private Application(
+            @NotNull JvmuxConfig config,
+            @NotNull RouteTree routeTree,
+            @NotNull JvmuxTelemetry telemetry
+    ) {
         this.config = config;
         this.routeTree = routeTree;
         this.telemetry = telemetry;
@@ -42,7 +47,7 @@ public class Application implements AutoCloseable {
         bootstrap(null);
     }
 
-    public static void bootstrap(String configPath) throws Exception {
+    public static void bootstrap(@Nullable String configPath) throws Exception {
         JvmuxEventListener.logBootstrapStarted();
         JvmuxConfig config = loadConfiguration(configPath);
         runScoped(config, app -> {
@@ -66,9 +71,7 @@ public class Application implements AutoCloseable {
         });
     }
 
-    public static void runScoped(JvmuxConfig config, ScopedConsumer action) throws Exception {
-        Objects.requireNonNull(config, "JvmuxConfig cannot be null");
-        Objects.requireNonNull(action, "ScopedConsumer cannot be null");
+    public static void runScoped(@NotNull JvmuxConfig config, @NotNull ScopedConsumer action) throws Exception {
         RouteTree routeTree = Router.fromConfig(config).build();
         JvmuxTelemetry telemetry = JvmuxTelemetry.fromConfig(config.getTelemetry());
         try (Application app = new Application(config, routeTree, telemetry)) {
@@ -76,17 +79,18 @@ public class Application implements AutoCloseable {
         }
     }
 
-    public static void runScoped(JvmuxConfig config, JvmuxTelemetry telemetry, ScopedConsumer action) throws Exception {
-        Objects.requireNonNull(config, "JvmuxConfig cannot be null");
-        Objects.requireNonNull(telemetry, "JvmuxTelemetry cannot be null");
-        Objects.requireNonNull(action, "ScopedConsumer cannot be null");
+    public static void runScoped(
+            @NotNull JvmuxConfig config,
+            @NotNull JvmuxTelemetry telemetry,
+            @NotNull ScopedConsumer action
+    ) throws Exception {
         RouteTree routeTree = Router.fromConfig(config).build();
         try (Application app = new Application(config, routeTree, telemetry)) {
             action.accept(app);
         }
     }
 
-    public static JvmuxConfig loadConfiguration(String configPath) {
+    public static @NotNull JvmuxConfig loadConfiguration(@Nullable String configPath) {
         YamlConfigLoader loader = new YamlConfigLoader();
 
         if (configPath != null && !configPath.isBlank()) {
@@ -147,15 +151,15 @@ public class Application implements AutoCloseable {
         return tcpServer != null ? tcpServer.getPort() : -1;
     }
 
-    public JvmuxConfig getConfig() {
+    public @NotNull JvmuxConfig getConfig() {
         return config;
     }
 
-    public RouteTree getRouteTree() {
+    public @NotNull RouteTree getRouteTree() {
         return routeTree;
     }
 
-    public JvmuxTelemetry getTelemetry() {
+    public @NotNull JvmuxTelemetry getTelemetry() {
         return telemetry;
     }
 

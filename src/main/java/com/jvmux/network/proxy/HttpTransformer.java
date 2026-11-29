@@ -6,12 +6,18 @@ import com.jvmux.network.http.model.HttpRequest;
 import com.jvmux.network.http.model.HttpResponse;
 import com.jvmux.network.model.Client;
 import com.jvmux.network.model.Server;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 
 public class HttpTransformer {
 
-    public static HttpRequest prepareForUpstream(HttpRequest request, Server server, Client client) {
+    public static @NotNull HttpRequest prepareForUpstream(
+            @NotNull HttpRequest request,
+            @NotNull Server server,
+            @NotNull Client client
+    ) {
         var headers = new HashMap<>(request.getHeaders());
 
         headers.put(HttpHeader.HOST, server.getUrl());
@@ -37,7 +43,11 @@ public class HttpTransformer {
                 .build();
     }
 
-    public static HttpResponse prepareForDownstream(HttpResponse response, String requestHost, String upstreamUrl) {
+    public static @NotNull HttpResponse prepareForDownstream(
+            @NotNull HttpResponse response,
+            @Nullable String requestHost,
+            @NotNull String upstreamUrl
+    ) {
         response.getHeaders().remove(HttpHeader.KEEP_ALIVE);
         response.getHeaders().remove(HttpHeader.UPGRADE);
         response.getHeaders().remove(HttpHeader.PROXY_AUTHENTICATE);

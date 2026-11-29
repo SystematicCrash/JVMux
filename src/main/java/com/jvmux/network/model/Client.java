@@ -1,14 +1,16 @@
 package com.jvmux.network.model;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.net.InetSocketAddress;
 import java.net.Socket;
 
 public record Client(
-        String clientIp,
+        @NotNull String clientIp,
         int clientPort,
         int localPort
 ) {
-    public static Client from(Socket socket) {
+    public static @NotNull Client from(@NotNull Socket socket) {
         var remote = (InetSocketAddress) socket.getRemoteSocketAddress();
         var local = (InetSocketAddress) socket.getLocalSocketAddress();
         return new Client(

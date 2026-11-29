@@ -5,23 +5,25 @@ import com.jvmux.network.http.exception.ErrorHandler;
 import com.jvmux.network.http.io.HttpServer;
 import com.jvmux.network.http.model.HttpRequest;
 import com.jvmux.network.http.model.HttpResponse;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.net.Socket;
 
 public class DownstreamHandler implements AutoCloseable {
 
-    private final Socket clientSocket;
-    private final StreamPair pipe;
+    private final @NotNull Socket clientSocket;
+    private final @NotNull StreamPair pipe;
     private int requestCount = 0;
     private boolean wannaClose = false;
 
-    public DownstreamHandler(Socket clientSocket) throws IOException {
+    public DownstreamHandler(@NotNull Socket clientSocket) throws IOException {
         this.clientSocket = clientSocket;
         this.pipe = StreamPair.from(this.clientSocket);
     }
 
-    public HttpRequest receive() {
+    public @Nullable HttpRequest receive() {
         try {
             return receiveOrThrow();
         } catch (Exception e) {
@@ -30,7 +32,7 @@ public class DownstreamHandler implements AutoCloseable {
         }
     }
 
-    public HttpRequest receiveOrThrow() throws IOException {
+    public @Nullable HttpRequest receiveOrThrow() throws IOException {
         var request = HttpServer.readRequest(pipe.in());
         if (request != null) {
             requestCount++;
@@ -39,7 +41,7 @@ public class DownstreamHandler implements AutoCloseable {
         return request;
     }
 
-    public void forward(HttpResponse response) {
+    public void forward(@NotNull HttpResponse response) {
         boolean last = wannaClose || requestCount == Constants.MAX_REQUESTS || response.isCloseConnection();
 
         if (last) response.setAsLast();
@@ -53,11 +55,11 @@ public class DownstreamHandler implements AutoCloseable {
         if (last) close();
     }
 
-    public void forwardErr(Throwable error) {
+    public void forwardErr(@NotNull Throwable error) {
         forwardErr(ErrorHandler.toResponse(error));
     }
 
-    public void forwardErr(HttpResponse errorResponse) {
+    public void forwardErr(@NotNull HttpResponse errorResponse) {
         errorResponse.setAsLast();
         forward(errorResponse);
     }

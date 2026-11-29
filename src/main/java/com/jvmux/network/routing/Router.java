@@ -69,7 +69,7 @@ public class Router {
 
     public static @NotNull Router fromConfig(@NotNull JvmuxConfig config) {
         Router router = new Router(false);
-        if (config.getRoutes() == null || config.getRoutes().isEmpty()) {
+        if (config.getRoutes().isEmpty()) {
             return router;
         }
 

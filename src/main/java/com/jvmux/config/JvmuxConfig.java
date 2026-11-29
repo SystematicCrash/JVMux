@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -18,30 +19,28 @@ import java.util.Map;
 public class JvmuxConfig {
 
     @Builder.Default
-    private ListenerConfig listener = new ListenerConfig();
+    private @NotNull ListenerConfig listener = new ListenerConfig();
 
     @Builder.Default
-    private TelemetryConfig telemetry = new TelemetryConfig();
+    private @NotNull TelemetryConfig telemetry = new TelemetryConfig();
 
     @Builder.Default
-    private List<ClusterConfig> clusters = new ArrayList<>();
+    private @NotNull List<ClusterConfig> clusters = new ArrayList<>();
 
     @Builder.Default
-    private List<RouteConfig> routes = new ArrayList<>();
+    private @NotNull List<RouteConfig> routes = new ArrayList<>();
 
-    public List<Cluster> toClusters() {
+    public @NotNull List<Cluster> toClusters() {
         List<Cluster> result = new ArrayList<>();
-        if (clusters != null) {
-            for (ClusterConfig clusterConfig : clusters) {
-                if (clusterConfig != null) {
-                    result.add(clusterConfig.toCluster());
-                }
+        for (ClusterConfig clusterConfig : clusters) {
+            if (clusterConfig != null) {
+                result.add(clusterConfig.toCluster());
             }
         }
         return result;
     }
 
-    public Map<String, Cluster> toClusterMap() {
+    public @NotNull Map<String, Cluster> toClusterMap() {
         Map<String, Cluster> map = new LinkedHashMap<>();
         for (Cluster cluster : toClusters()) {
             if (map.containsKey(cluster.name())) {

@@ -11,32 +11,45 @@ import com.jvmux.observability.JvmuxTelemetry;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
+import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.net.Socket;
-import java.util.Objects;
 
 public class ProxyRelay implements Runnable, AutoCloseable {
 
-    private final UpstreamHandler upstream;
-    private final DownstreamHandler downstream;
-    private final Client client;
-    private final JvmuxTelemetry telemetry;
+    private final @NotNull UpstreamHandler upstream;
+    private final @NotNull DownstreamHandler downstream;
+    private final @NotNull Client client;
+    private final @NotNull JvmuxTelemetry telemetry;
 
-    public ProxyRelay(Socket clientSocket, RouteTree routeTree, JvmuxTelemetry telemetry) throws IOException {
+    public ProxyRelay(
+            @NotNull Socket clientSocket,
+            @NotNull RouteTree routeTree,
+            @NotNull JvmuxTelemetry telemetry
+    ) throws IOException {
         this.client = Client.from(clientSocket);
-        this.telemetry = Objects.requireNonNull(telemetry, "telemetry cannot be null");
+        this.telemetry = telemetry;
         this.downstream = new DownstreamHandler(clientSocket);
         this.upstream = new UpstreamHandler(routeTree, this.client, this.telemetry);
     }
 
-    public ProxyRelay(Socket clientSocket, RouteTree routeTree, LoadBalancer loadBalancer) throws IOException {
+    public ProxyRelay(
+            @NotNull Socket clientSocket,
+            @NotNull RouteTree routeTree,
+            @NotNull LoadBalancer loadBalancer
+    ) throws IOException {
         this(clientSocket, routeTree, loadBalancer, JvmuxTelemetry.noop());
     }
 
-    public ProxyRelay(Socket clientSocket, RouteTree routeTree, LoadBalancer loadBalancer, JvmuxTelemetry telemetry) throws IOException {
+    public ProxyRelay(
+            @NotNull Socket clientSocket,
+            @NotNull RouteTree routeTree,
+            @NotNull LoadBalancer loadBalancer,
+            @NotNull JvmuxTelemetry telemetry
+    ) throws IOException {
         this.client = Client.from(clientSocket);
-        this.telemetry = Objects.requireNonNull(telemetry, "telemetry cannot be null");
+        this.telemetry = telemetry;
         this.downstream = new DownstreamHandler(clientSocket);
         this.upstream = new UpstreamHandler(routeTree, this.client, loadBalancer, this.telemetry);
     }

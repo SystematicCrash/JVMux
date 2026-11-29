@@ -40,10 +40,11 @@ import io.opentelemetry.sdk.resources.Resource;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
 import io.opentelemetry.sdk.trace.SdkTracerProviderBuilder;
 import io.opentelemetry.sdk.trace.export.BatchSpanProcessor;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.time.Duration;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -92,26 +93,26 @@ public final class JvmuxTelemetry implements AutoCloseable {
         }
     };
 
-    private final OpenTelemetry openTelemetry;
-    private final Tracer tracer;
+    private final @NotNull OpenTelemetry openTelemetry;
+    private final @NotNull Tracer tracer;
     private final boolean propagateTraceHeaders;
-    private final OpenTelemetrySdk managedSdk;
-    private final JvmuxEventListener eventListener;
+    private final @Nullable OpenTelemetrySdk managedSdk;
+    private final @NotNull JvmuxEventListener eventListener;
 
-    private final LongCounter proxyRequestsCounter;
-    private final DoubleHistogram proxyDurationHistogram;
-    private final LongUpDownCounter activeConnectionsCounter;
-    private final LongCounter upstreamRequestsCounter;
-    private final DoubleHistogram upstreamDurationHistogram;
-    private final LongCounter upstreamRetriesCounter;
+    private final @NotNull LongCounter proxyRequestsCounter;
+    private final @NotNull DoubleHistogram proxyDurationHistogram;
+    private final @NotNull LongUpDownCounter activeConnectionsCounter;
+    private final @NotNull LongCounter upstreamRequestsCounter;
+    private final @NotNull DoubleHistogram upstreamDurationHistogram;
+    private final @NotNull LongCounter upstreamRetriesCounter;
 
     private JvmuxTelemetry(
-            OpenTelemetry openTelemetry,
-            OpenTelemetrySdk managedSdk,
+            @NotNull OpenTelemetry openTelemetry,
+            @Nullable OpenTelemetrySdk managedSdk,
             boolean propagateTraceHeaders,
             boolean includeStackTrace
     ) {
-        this.openTelemetry = Objects.requireNonNull(openTelemetry, "openTelemetry cannot be null");
+        this.openTelemetry = openTelemetry;
         this.managedSdk = managedSdk;
         this.propagateTraceHeaders = propagateTraceHeaders;
         this.tracer = openTelemetry.getTracer(INSTRUMENTATION_SCOPE);
@@ -145,16 +146,16 @@ public final class JvmuxTelemetry implements AutoCloseable {
         this.eventListener = new JvmuxEventListener(this, includeStackTrace);
     }
 
-    public static JvmuxTelemetry noop() {
+    public static @NotNull JvmuxTelemetry noop() {
         return new JvmuxTelemetry(OpenTelemetry.noop(), null, false, resolveIncludeStackTrace(false));
     }
 
-    public static JvmuxTelemetry forTesting(OpenTelemetry openTelemetry, boolean propagateTraceHeaders) {
+    public static @NotNull JvmuxTelemetry forTesting(@NotNull OpenTelemetry openTelemetry, boolean propagateTraceHeaders) {
         return forTesting(openTelemetry, propagateTraceHeaders, false);
     }
 
-    public static JvmuxTelemetry forTesting(
-            OpenTelemetry openTelemetry,
+    public static @NotNull JvmuxTelemetry forTesting(
+            @NotNull OpenTelemetry openTelemetry,
             boolean propagateTraceHeaders,
             boolean includeStackTrace
     ) {
@@ -162,7 +163,7 @@ public final class JvmuxTelemetry implements AutoCloseable {
         return new JvmuxTelemetry(openTelemetry, null, propagateTraceHeaders, includeStackTrace);
     }
 
-    public static JvmuxTelemetry fromConfig(TelemetryConfig config) {
+    public static @NotNull JvmuxTelemetry fromConfig(@Nullable TelemetryConfig config) {
         TelemetryConfig effective = config != null ? config : new TelemetryConfig();
         if (!effective.isEnabled()) {
             JvmuxEventListener.logTelemetryDisabled();
@@ -235,29 +236,26 @@ public final class JvmuxTelemetry implements AutoCloseable {
         return envVar != null ? envVar.trim() : "";
     }
 
-    public JvmuxEventListener events() {
+    public @NotNull JvmuxEventListener events() {
         return eventListener;
     }
 
-    public OpenTelemetry getOpenTelemetry() {
+    public @NotNull OpenTelemetry getOpenTelemetry() {
         return openTelemetry;
     }
 
-    public Tracer getTracer() {
+    public @NotNull Tracer getTracer() {
         return tracer;
     }
 
-    public Context extractContext(HttpRequest request) {
-        if (request == null) {
-            return Context.current();
-        }
+    public @NotNull Context extractContext(@NotNull HttpRequest request) {
         return openTelemetry.getPropagators()
                 .getTextMapPropagator()
                 .extract(Context.current(), request, REQUEST_GETTER);
     }
 
-    public void injectContext(Context context, HttpRequest request) {
-        if (!propagateTraceHeaders || request == null || context == null) {
+    public void injectContext(@NotNull Context context, @NotNull HttpRequest request) {
+        if (!propagateTraceHeaders) {
             return;
         }
         openTelemetry.getPropagators()
@@ -265,11 +263,15 @@ public final class JvmuxTelemetry implements AutoCloseable {
                 .inject(context, request, REQUEST_SETTER);
     }
 
-    public void injectResponseTraceHeaders(SpanContext spanContext, HttpResponse response, double durationMs) {
-        if (!propagateTraceHeaders || response == null) {
+    public void injectResponseTraceHeaders(
+            @NotNull SpanContext spanContext,
+            @NotNull HttpResponse response,
+            double durationMs
+    ) {
+        if (!propagateTraceHeaders) {
             return;
         }
-        if (spanContext != null && spanContext.isValid()) {
+        if (spanContext.isValid()) {
             String traceId = spanContext.getTraceId();
             String spanId = spanContext.getSpanId();
             String traceFlags = spanContext.getTraceFlags().asHex();
@@ -279,44 +281,36 @@ public final class JvmuxTelemetry implements AutoCloseable {
         response.setHeader(HttpHeader.SERVER_TIMING, String.format(Locale.ROOT, "jvmux;dur=%.2f", durationMs));
     }
 
-    public Span startServerSpan(Context parentContext, HttpRequest request, Client client) {
-        String method = request != null && request.getMethod() != null ? request.getMethod().name() : "UNKNOWN";
-        String path = request != null && request.getPath() != null ? request.getPath() : "/";
+    public @NotNull Span startServerSpan(
+            @NotNull Context parentContext,
+            @NotNull HttpRequest request,
+            @NotNull Client client
+    ) {
+        String method = request.getMethod().name();
+        String path = request.getPath();
 
-        SpanBuilder builder = tracer.spanBuilder(method + " " + path)
-                .setParent(parentContext != null ? parentContext : Context.current())
+        return tracer.spanBuilder(method + " " + path)
+                .setParent(parentContext)
                 .setSpanKind(SpanKind.SERVER)
                 .setAttribute(ATTR_HTTP_METHOD, method)
-                .setAttribute(ATTR_URL_PATH, path);
-
-        if (client != null && client.clientIp() != null) {
-            builder.setAttribute(ATTR_CLIENT_ADDRESS, client.clientIp());
-        }
-        return builder.startSpan();
+                .setAttribute(ATTR_URL_PATH, path)
+                .setAttribute(ATTR_CLIENT_ADDRESS, client.clientIp())
+                .startSpan();
     }
 
-    public Span startUpstreamSpan(Cluster cluster, Server server, int attempt) {
-        String clusterName = cluster != null ? cluster.name() : "unknown";
-        SpanBuilder builder = tracer.spanBuilder("upstream " + clusterName)
+    public @NotNull Span startUpstreamSpan(@NotNull Cluster cluster, @NotNull Server server, int attempt) {
+        return tracer.spanBuilder("upstream " + cluster.name())
                 .setParent(Context.current())
                 .setSpanKind(SpanKind.CLIENT)
-                .setAttribute(ATTR_CLUSTER, clusterName)
-                .setAttribute(ATTR_UPSTREAM_ATTEMPT, (long) attempt);
-
-        if (cluster != null && cluster.strategy() != null) {
-            builder.setAttribute(ATTR_STRATEGY, cluster.strategy().name());
-        }
-        if (server != null) {
-            builder.setAttribute(ATTR_SERVER_ADDRESS, server.getHost())
-                    .setAttribute(ATTR_SERVER_PORT, (long) server.getPort());
-        }
-        return builder.startSpan();
+                .setAttribute(ATTR_CLUSTER, cluster.name())
+                .setAttribute(ATTR_UPSTREAM_ATTEMPT, (long) attempt)
+                .setAttribute(ATTR_STRATEGY, cluster.strategy().name())
+                .setAttribute(ATTR_SERVER_ADDRESS, server.getHost())
+                .setAttribute(ATTR_SERVER_PORT, (long) server.getPort())
+                .startSpan();
     }
 
-    public static void recordSpanError(Span span, Throwable error) {
-        if (span == null || error == null) {
-            return;
-        }
+    public static void recordSpanError(@NotNull Span span, @NotNull Throwable error) {
         span.recordException(error);
         span.setAttribute(ATTR_ERROR_TYPE, error.getClass().getSimpleName());
         span.setStatus(StatusCode.ERROR, error.getMessage() != null ? error.getMessage() : error.getClass().getSimpleName());
@@ -336,39 +330,41 @@ public final class JvmuxTelemetry implements AutoCloseable {
     }
 
     public void recordProxyRequest(
-            HttpRequest request,
+            @NotNull HttpRequest request,
             int statusCode,
-            String clusterName,
-            String routeStatus,
+            @NotNull String clusterName,
+            @NotNull String routeStatus,
             double durationMs
     ) {
-        String method = request != null && request.getMethod() != null ? request.getMethod().name() : "UNKNOWN";
         Attributes attrs = Attributes.of(
-                ATTR_HTTP_METHOD, method,
+                ATTR_HTTP_METHOD, request.getMethod().name(),
                 ATTR_HTTP_STATUS, (long) statusCode,
-                ATTR_CLUSTER, clusterName != null ? clusterName : "none",
-                ATTR_ROUTE_STATUS, routeStatus != null ? routeStatus : "unknown"
+                ATTR_CLUSTER, clusterName,
+                ATTR_ROUTE_STATUS, routeStatus
         );
         proxyRequestsCounter.add(1, attrs);
         proxyDurationHistogram.record(durationMs, attrs);
     }
 
-    public void recordUpstreamAttempt(Cluster cluster, Server server, String outcome, double durationMs) {
+    public void recordUpstreamAttempt(
+            @NotNull Cluster cluster,
+            @NotNull Server server,
+            @NotNull String outcome,
+            double durationMs
+    ) {
         Attributes attrs = Attributes.of(
-                ATTR_CLUSTER, cluster != null ? cluster.name() : "unknown",
-                ATTR_SERVER_ADDRESS, server != null ? server.getHost() : "unknown",
-                ATTR_SERVER_PORT, server != null ? (long) server.getPort() : 0L,
-                ATTR_STRATEGY, cluster != null && cluster.strategy() != null ? cluster.strategy().name() : "unknown",
-                ATTR_OUTCOME, outcome != null ? outcome : "unknown"
+                ATTR_CLUSTER, cluster.name(),
+                ATTR_SERVER_ADDRESS, server.getHost(),
+                ATTR_SERVER_PORT, (long) server.getPort(),
+                ATTR_STRATEGY, cluster.strategy().name(),
+                ATTR_OUTCOME, outcome
         );
         upstreamRequestsCounter.add(1, attrs);
         upstreamDurationHistogram.record(durationMs, attrs);
     }
 
-    public void recordUpstreamRetry(Cluster cluster) {
-        upstreamRetriesCounter.add(1, Attributes.of(
-                ATTR_CLUSTER, cluster != null ? cluster.name() : "unknown"
-        ));
+    public void recordUpstreamRetry(@NotNull Cluster cluster) {
+        upstreamRetriesCounter.add(1, Attributes.of(ATTR_CLUSTER, cluster.name()));
     }
 
     @Override

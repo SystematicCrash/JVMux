@@ -26,55 +26,66 @@ import lombok.Getter;
 import java.io.IOException;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
-import java.util.Objects;
 
 public class UpstreamHandler implements AutoCloseable {
 
     private static final int MAX_ATTEMPTS = 2;
 
-    private final RouteTree routeTree;
-    private final Client client;
+    private final @NotNull RouteTree routeTree;
+    private final @NotNull Client client;
     private final LoadBalancer loadBalancer;
-    private final JvmuxTelemetry telemetry;
+    private final @NotNull JvmuxTelemetry telemetry;
     @Getter private Cluster currentCluster;
     private Socket upstreamSocket;
     @Getter private Server currentServer;
     private StreamPair pipe;
 
-    public UpstreamHandler(RouteTree routeTree, Client clientContext, LoadBalancer loadBalancer) {
+    public UpstreamHandler(
+            @NotNull RouteTree routeTree,
+            @NotNull Client clientContext,
+            @NotNull LoadBalancer loadBalancer
+    ) {
         this(routeTree, clientContext, loadBalancer, JvmuxTelemetry.noop());
     }
 
     public UpstreamHandler(
-            RouteTree routeTree,
-            Client clientContext,
-            LoadBalancer loadBalancer,
-            JvmuxTelemetry telemetry
+            @NotNull RouteTree routeTree,
+            @NotNull Client clientContext,
+            @NotNull LoadBalancer loadBalancer,
+            @NotNull JvmuxTelemetry telemetry
     ) {
         this.routeTree = routeTree;
         this.client = clientContext;
-        this.loadBalancer = Objects.requireNonNull(loadBalancer, "loadBalancer cannot be null");
-        this.telemetry = Objects.requireNonNull(telemetry, "telemetry cannot be null");
+        this.loadBalancer = loadBalancer;
+        this.telemetry = telemetry;
     }
 
-    public UpstreamHandler(RouteTree routeTree, Client clientContext, BalancingStrategy strategy) {
+    public UpstreamHandler(
+            @NotNull RouteTree routeTree,
+            @NotNull Client clientContext,
+            @NotNull BalancingStrategy strategy
+    ) {
         this(routeTree, clientContext, LoadBalancerFactory.create(strategy), JvmuxTelemetry.noop());
     }
 
-    public UpstreamHandler(RouteTree routeTree, Client clientContext, JvmuxTelemetry telemetry) {
+    public UpstreamHandler(
+            @NotNull RouteTree routeTree,
+            @NotNull Client clientContext,
+            @NotNull JvmuxTelemetry telemetry
+    ) {
         this.routeTree = routeTree;
         this.client = clientContext;
         this.loadBalancer = null;
-        this.telemetry = Objects.requireNonNull(telemetry, "telemetry cannot be null");
+        this.telemetry = telemetry;
     }
 
-    public HttpResponse forward(@NotNull HttpRequest request) {
+    public @NotNull HttpResponse forward(@NotNull HttpRequest request) {
         LookupResult routeMatch = resolveRoute(request);
         request.setPath(routeMatch.resolvedPath());
         return forwardWithRetry(routeMatch.cluster(), request);
     }
 
-    private HttpResponse forwardWithRetry(Cluster targetCluster, HttpRequest request) {
+    private @NotNull HttpResponse forwardWithRetry(@NotNull Cluster targetCluster, @NotNull HttpRequest request) {
         var events = telemetry.events();
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             ensureConnection(targetCluster);
@@ -142,14 +153,12 @@ public class UpstreamHandler implements AutoCloseable {
         return lookupResult;
     }
 
-    private void ensureConnection(Cluster targetCluster) {
+    private void ensureConnection(@NotNull Cluster targetCluster) {
         if (this.currentCluster != targetCluster || upstreamSocket == null || upstreamSocket.isClosed()) {
             close();
             this.currentCluster = targetCluster;
 
-            var context = this.client != null
-                    ? new SelectionContext(this.client.clientIp())
-                    : SelectionContext.empty();
+            var context = new SelectionContext(this.client.clientIp());
 
             LoadBalancer balancer = this.loadBalancer != null
                     ? this.loadBalancer

@@ -1,6 +1,7 @@
 package com.jvmux.network.http.exception;
 
 import com.jvmux.network.http.model.HttpResponse;
+import org.jetbrains.annotations.NotNull;
 
 public final class ErrorHandler {
 
@@ -9,18 +10,18 @@ public final class ErrorHandler {
 
     private ErrorHandler() {}
 
-    public static HttpResponse toResponse(Throwable error) {
+    public static @NotNull HttpResponse toResponse(@NotNull Throwable error) {
         return HttpResponse.text(statusOf(error), bodyOf(error));
     }
 
-    public static int statusOf(Throwable error) {
+    public static int statusOf(@NotNull Throwable error) {
         if (error instanceof HttpException http) {
             return http.getStatus();
         }
         return DEFAULT_STATUS;
     }
 
-    private static String bodyOf(Throwable error) {
+    private static @NotNull String bodyOf(@NotNull Throwable error) {
         if (error instanceof HttpException exception) {
             var message = exception.getMessage();
             if (message != null && !message.isEmpty()) {

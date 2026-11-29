@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -21,10 +22,10 @@ public class RouteConfig {
     private String cluster;
 
     @Builder.Default
-    private List<String> methods = new ArrayList<>();
+    private @NotNull List<String> methods = new ArrayList<>();
 
-    public EnumSet<HttpMethod> resolveMethods() {
-        if (methods == null || methods.isEmpty()) {
+    public @NotNull EnumSet<HttpMethod> resolveMethods() {
+        if (methods.isEmpty()) {
             return EnumSet.of(HttpMethod.ANY);
         }
 
