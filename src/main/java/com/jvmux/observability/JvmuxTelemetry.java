@@ -108,7 +108,8 @@ public final class JvmuxTelemetry implements AutoCloseable {
     private JvmuxTelemetry(
             OpenTelemetry openTelemetry,
             OpenTelemetrySdk managedSdk,
-            boolean propagateTraceHeaders
+            boolean propagateTraceHeaders,
+            boolean includeStackTrace
     ) {
         this.openTelemetry = Objects.requireNonNull(openTelemetry, "openTelemetry cannot be null");
         this.managedSdk = managedSdk;
@@ -141,16 +142,24 @@ public final class JvmuxTelemetry implements AutoCloseable {
                 .setUnit("{retry}")
                 .build();
 
-        this.eventListener = new JvmuxEventListener(this);
+        this.eventListener = new JvmuxEventListener(this, includeStackTrace);
     }
 
     public static JvmuxTelemetry noop() {
-        return new JvmuxTelemetry(OpenTelemetry.noop(), null, false);
+        return new JvmuxTelemetry(OpenTelemetry.noop(), null, false, resolveIncludeStackTrace(false));
     }
 
     public static JvmuxTelemetry forTesting(OpenTelemetry openTelemetry, boolean propagateTraceHeaders) {
+        return forTesting(openTelemetry, propagateTraceHeaders, false);
+    }
+
+    public static JvmuxTelemetry forTesting(
+            OpenTelemetry openTelemetry,
+            boolean propagateTraceHeaders,
+            boolean includeStackTrace
+    ) {
         OpenTelemetryAppender.install(openTelemetry);
-        return new JvmuxTelemetry(openTelemetry, null, propagateTraceHeaders);
+        return new JvmuxTelemetry(openTelemetry, null, propagateTraceHeaders, includeStackTrace);
     }
 
     public static JvmuxTelemetry fromConfig(TelemetryConfig config) {
@@ -202,7 +211,16 @@ public final class JvmuxTelemetry implements AutoCloseable {
                 .build();
 
         OpenTelemetryAppender.install(sdk);
-        return new JvmuxTelemetry(sdk, sdk, effective.isPropagateTraceHeaders());
+        boolean includeStackTrace = resolveIncludeStackTrace(effective.isIncludeStackTrace());
+        return new JvmuxTelemetry(sdk, sdk, effective.isPropagateTraceHeaders(), includeStackTrace);
+    }
+
+    private static boolean resolveIncludeStackTrace(boolean configDefault) {
+        String sysProp = System.getProperty("jvmux.log.stacktrace");
+        if (sysProp != null && !sysProp.isBlank()) {
+            return Boolean.parseBoolean(sysProp.trim());
+        }
+        return configDefault;
     }
 
     private static String resolveOtlpEndpoint(TelemetryConfig config) {

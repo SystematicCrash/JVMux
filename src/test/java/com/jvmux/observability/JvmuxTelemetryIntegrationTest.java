@@ -53,6 +53,7 @@ class JvmuxTelemetryIntegrationTest {
                   otlp_endpoint: "http://localhost:4317"
                   export_interval_ms: 2500
                   propagate_trace_headers: false
+                  include_stack_trace: true
                 clusters:
                   - name: "api"
                     servers:
@@ -68,6 +69,10 @@ class JvmuxTelemetryIntegrationTest {
         assertEquals("http://localhost:4317", telemetry.getOtlpEndpoint());
         assertEquals(2500L, telemetry.getExportIntervalMs());
         assertFalse(telemetry.isPropagateTraceHeaders());
+        assertTrue(telemetry.isIncludeStackTrace());
+
+        TelemetryConfig defaults = new YamlConfigLoader().load("clusters: []\n").getTelemetry();
+        assertFalse(defaults.isIncludeStackTrace());
 
         String invalidYaml = """
                 telemetry:
@@ -195,6 +200,59 @@ class JvmuxTelemetryIntegrationTest {
                             && incomingTraceId.equals(lr.getSpanContext().getTraceId())
             ), "Expected Log4j 2 access log bridged to OTel with matching traceId");
         }
+    }
+
+    @Test
+    @DisplayName("Should suppress exception stack traces by default and include them when configured")
+    void shouldConfigureExceptionStackTracesInErrorLogs() {
+        InMemoryLogRecordExporter logExporter = InMemoryLogRecordExporter.create();
+        SdkLoggerProvider loggerProvider = SdkLoggerProvider.builder()
+                .addLogRecordProcessor(SimpleLogRecordProcessor.create(logExporter))
+                .build();
+        OpenTelemetrySdk sdk = OpenTelemetrySdk.builder()
+                .setLoggerProvider(loggerProvider)
+                .build();
+
+        var request = com.jvmux.network.http.model.HttpRequest.builder()
+                .method(com.jvmux.network.http.constant.HttpMethod.GET)
+                .path("/boom")
+                .headers(Map.of())
+                .build();
+        var client = new com.jvmux.network.model.Client("127.0.0.1", 12345, 8080);
+        RuntimeException failure = new RuntimeException("upstream down", new java.io.IOException("connection reset"));
+        var stacktraceKey = io.opentelemetry.api.common.AttributeKey.stringKey("exception.stacktrace");
+
+        // 1. Default (includeStackTrace = false): concise error summary, no stacktrace attached
+        try (JvmuxTelemetry withoutStack = JvmuxTelemetry.forTesting(sdk, true, false)) {
+            logExporter.reset();
+            var span = withoutStack.startServerSpan(io.opentelemetry.context.Context.current(), request, client);
+            withoutStack.events().onRequestFailed(request, client, null, null, span, failure, 502, 4.5);
+            span.end();
+        }
+
+        List<LogRecordData> withoutStackLogs = logExporter.getFinishedLogRecordItems().stream()
+                .filter(lr -> lr.getBodyValue() != null && lr.getBodyValue().asString().contains("GET /boom"))
+                .toList();
+        assertEquals(1, withoutStackLogs.size(), () -> "Unexpected log records: " + withoutStackLogs);
+        LogRecordData conciseLog = withoutStackLogs.get(0);
+        assertTrue(conciseLog.getBodyValue().asString().contains("error=RuntimeException: upstream down (caused by IOException: connection reset)"));
+        assertNull(conciseLog.getAttributes().get(stacktraceKey));
+
+        logExporter.reset();
+
+        // 2. Enabled (includeStackTrace = true): full exception stacktrace included
+        try (JvmuxTelemetry withStack = JvmuxTelemetry.forTesting(sdk, true, true)) {
+            var span = withStack.startServerSpan(io.opentelemetry.context.Context.current(), request, client);
+            withStack.events().onRequestFailed(request, client, null, null, span, failure, 502, 4.5);
+            span.end();
+        }
+
+        List<LogRecordData> withStackLogs = logExporter.getFinishedLogRecordItems();
+        assertEquals(1, withStackLogs.size());
+        String stacktrace = withStackLogs.get(0).getAttributes().get(stacktraceKey);
+        assertNotNull(stacktrace);
+        assertTrue(stacktrace.contains("RuntimeException: upstream down"));
+        assertTrue(stacktrace.contains("IOException: connection reset"));
     }
 
     private static HttpRawResponse sendHttpGet(int port, String path, String traceparent) throws Exception {

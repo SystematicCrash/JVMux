@@ -8,9 +8,11 @@ import com.jvmux.network.model.Client;
 import com.jvmux.network.model.Cluster;
 import com.jvmux.network.model.Server;
 import io.opentelemetry.api.trace.Span;
+import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Objects;
 
@@ -25,9 +27,11 @@ public final class JvmuxEventListener {
     private static final Logger upstreamLog = LogManager.getLogger("com.jvmux.upstream");
 
     private final JvmuxTelemetry telemetry;
+    private final boolean includeStackTrace;
 
-    JvmuxEventListener(JvmuxTelemetry telemetry) {
+    JvmuxEventListener(JvmuxTelemetry telemetry, boolean includeStackTrace) {
         this.telemetry = Objects.requireNonNull(telemetry, "telemetry cannot be null");
+        this.includeStackTrace = includeStackTrace;
     }
 
     /* Pre-runtime Bootstrap Events */
@@ -41,7 +45,8 @@ public final class JvmuxEventListener {
     }
 
     public static void logStartupFailure(Throwable error) {
-        lifecycleLog.fatal("JVMux failed to start cleanly", error);
+        logError(lifecycleLog, Level.FATAL, Boolean.getBoolean("jvmux.log.stacktrace"), error,
+                "JVMux failed to start cleanly");
     }
 
     static void logTelemetryDisabled() {
@@ -61,7 +66,8 @@ public final class JvmuxEventListener {
     }
 
     static void logTelemetryShutdownError(Throwable error) {
-        lifecycleLog.warn("Error shutting down OpenTelemetry SDK cleanly", error);
+        logError(lifecycleLog, Level.WARN, Boolean.getBoolean("jvmux.log.stacktrace"), error,
+                "Error shutting down OpenTelemetry SDK cleanly");
     }
 
     /* Runtime Lifecycle Events */
@@ -78,7 +84,8 @@ public final class JvmuxEventListener {
     }
 
     public void onAcceptError(Throwable error) {
-        lifecycleLog.error("Error accepting incoming client connection", error);
+        logError(lifecycleLog, Level.ERROR, includeStackTrace, error,
+                "Error accepting incoming client connection");
     }
 
     public void onShutdownStarted() {
@@ -90,7 +97,8 @@ public final class JvmuxEventListener {
     }
 
     public void onShutdownError(String context, Throwable error) {
-        lifecycleLog.error("Error during shutdown ({})", context, error);
+        logError(lifecycleLog, Level.ERROR, includeStackTrace, error,
+                "Error during shutdown ({})", context);
     }
 
     /* Connection & Proxy Request Boundary Events */
@@ -106,17 +114,19 @@ public final class JvmuxEventListener {
     }
 
     public void onConnectionFailure(Client client, Throwable error) {
-        lifecycleLog.error("Unhandled failure in proxy relay for client {}:{}",
-                client.clientIp(), client.clientPort(), error);
+        logError(lifecycleLog, Level.ERROR, includeStackTrace, error,
+                "Unhandled failure in proxy relay for client {}:{}",
+                client.clientIp(), client.clientPort());
     }
 
     public void onDownstreamError(Client client, Throwable error, int statusCode) {
         telemetry.recordMalformedRequest(statusCode);
         if (statusCode >= 500) {
-            accessLog.error("Downstream I/O error -> {} client={}", statusCode, client.clientIp(), error);
+            logError(accessLog, Level.ERROR, includeStackTrace, error,
+                    "Downstream I/O error -> {} client={}", statusCode, client.clientIp());
         } else {
             accessLog.warn("Malformed downstream request -> {} client={} reason={}",
-                    statusCode, client.clientIp(), error.getMessage());
+                    statusCode, client.clientIp(), errorSummary(error));
         }
     }
 
@@ -168,15 +178,16 @@ public final class JvmuxEventListener {
         telemetry.recordProxyRequest(request, statusCode, clusterName, routeStatus, durationMs);
 
         if (statusCode >= 500) {
-            accessLog.error("{} {} -> {} ({} ms) client={} cluster={} upstream={} error={}",
+            logError(accessLog, Level.ERROR, includeStackTrace, error,
+                    "{} {} -> {} ({} ms) client={} cluster={} upstream={}",
                     request.getMethod(), request.getPath(), statusCode,
                     String.format(Locale.ROOT, "%.2f", durationMs),
-                    client.clientIp(), clusterName, upstreamUrl, error.getMessage(), error);
+                    client.clientIp(), clusterName, upstreamUrl);
         } else {
             accessLog.warn("{} {} -> {} ({} ms) client={} reason={}",
                     request.getMethod(), request.getPath(), statusCode,
                     String.format(Locale.ROOT, "%.2f", durationMs),
-                    client.clientIp(), error.getMessage());
+                    client.clientIp(), errorSummary(error));
         }
     }
 
@@ -220,12 +231,55 @@ public final class JvmuxEventListener {
         telemetry.recordUpstreamRetry(cluster);
         upstreamLog.warn("Upstream I/O failure on attempt {}/{} for cluster '{}' (server={}); retrying: {}",
                 attempt, maxAttempts, cluster.name(),
-                server != null ? server.getUrl() : "unknown", error.getMessage());
+                server != null ? server.getUrl() : "unknown", errorSummary(error));
     }
 
     public void onUpstreamExhausted(Cluster cluster, Server server, Span upstreamSpan, double durationMs, Throwable error) {
         JvmuxTelemetry.recordSpanError(upstreamSpan, error);
         telemetry.recordUpstreamAttempt(cluster, server, "io_error", durationMs);
+    }
+
+    private static void logError(
+            Logger logger,
+            Level level,
+            boolean includeStackTrace,
+            Throwable error,
+            String basePattern,
+            Object... baseArgs
+    ) {
+        String pattern = basePattern + " error={}";
+        String summary = errorSummary(error);
+        if (includeStackTrace && error != null) {
+            Object[] params = Arrays.copyOf(baseArgs, baseArgs.length + 2);
+            params[baseArgs.length] = summary;
+            params[baseArgs.length + 1] = error;
+            logger.log(level, pattern, params);
+        } else {
+            Object[] params = Arrays.copyOf(baseArgs, baseArgs.length + 1);
+            params[baseArgs.length] = summary;
+            logger.log(level, pattern, params);
+        }
+    }
+
+    private static String errorSummary(Throwable error) {
+        if (error == null) {
+            return "unknown";
+        }
+        String type = error.getClass().getSimpleName();
+        String msg = error.getMessage();
+        StringBuilder sb = new StringBuilder(type);
+        if (msg != null && !msg.isBlank()) {
+            sb.append(": ").append(msg);
+        }
+        Throwable cause = error.getCause();
+        if (cause != null && cause != error) {
+            sb.append(" (caused by ").append(cause.getClass().getSimpleName());
+            if (cause.getMessage() != null && !cause.getMessage().isBlank()) {
+                sb.append(": ").append(cause.getMessage());
+            }
+            sb.append(')');
+        }
+        return sb.toString();
     }
 
     private static String classifyRouteStatus(Throwable error, int status) {

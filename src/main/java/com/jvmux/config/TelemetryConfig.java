@@ -28,4 +28,7 @@ public class TelemetryConfig {
 
     @Builder.Default
     private boolean propagateTraceHeaders = true;
+
+    @Builder.Default
+    private boolean includeStackTrace = false;
 }

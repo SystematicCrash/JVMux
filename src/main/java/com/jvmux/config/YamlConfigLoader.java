@@ -180,6 +180,10 @@ public class YamlConfigLoader implements ConfigLoader {
         if (propagate != null) {
             builder.propagateTraceHeaders(Boolean.parseBoolean(String.valueOf(propagate)));
         }
+        Object includeStackTrace = firstPresent(map, "include_stack_trace", "includeStackTrace");
+        if (includeStackTrace != null) {
+            builder.includeStackTrace(Boolean.parseBoolean(String.valueOf(includeStackTrace)));
+        }
 
         return builder.build();
     }
