@@ -12,7 +12,7 @@ import java.util.EnumSet;
 import java.util.List;
 
 /**
- * Configuration entry mapping HTTP paths, optional prefixes, and methods to a cluster.
+ * Configuration entry mapping a virtual host, HTTP path, and methods to a cluster.
  */
 @Data
 @Builder
@@ -20,8 +20,8 @@ import java.util.List;
 @AllArgsConstructor
 public class RouteConfig {
 
+    private String host;
     private String path;
-    private String prefix;
     private String cluster;
 
     @Builder.Default

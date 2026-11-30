@@ -32,35 +32,35 @@ public class Router {
     }
 
     public void add(@NotNull String path, @NotNull Cluster handler, HttpMethod... methods) {
-        this.add(path, null, handler, methods);
+        this.add(null, path, handler, methods);
     }
 
     /**
-     * Registers a route for {@code path} with an optional {@code prefix} and varargs HTTP methods.
+     * Registers a route for an optional {@code host}, {@code path}, and varargs HTTP methods.
      */
-    public void add(@NotNull String path, @Nullable String prefix, @NotNull Cluster handler, HttpMethod... methods) {
+    public void add(@Nullable String host, @NotNull String path, @NotNull Cluster handler, HttpMethod... methods) {
         var set = methods.length == 0
                 ? EnumSet.of(HttpMethod.ANY)
                 : EnumSet.copyOf(Arrays.asList(methods));
 
         this.routes.add(RouteSpec.builder()
                 .methods(set)
+                .host(host)
                 .path(path)
-                .prefix(prefix)
                 .cluster(handler)
                 .build());
     }
 
     public void add(@NotNull String path, @NotNull Cluster handler, @NotNull Set<HttpMethod> methods) {
-        this.add(path, null, handler, methods);
+        this.add(null, path, handler, methods);
     }
 
     /**
-     * Registers a route for {@code path} with an optional {@code prefix} and a set of HTTP methods.
+     * Registers a route for an optional {@code host}, {@code path}, and set of HTTP methods.
      */
     public void add(
+            @Nullable String host,
             @NotNull String path,
-            @Nullable String prefix,
             @NotNull Cluster handler,
             @NotNull Set<HttpMethod> methods
     ) {
@@ -70,8 +70,8 @@ public class Router {
 
         this.routes.add(RouteSpec.builder()
                 .methods(set)
+                .host(host)
                 .path(path)
-                .prefix(prefix)
                 .cluster(handler)
                 .build());
     }
@@ -96,7 +96,7 @@ public class Router {
                         "' references unknown cluster: '" + clusterName + "'");
             }
 
-            router.add(routeConfig.getPath(), routeConfig.getPrefix(), cluster, routeConfig.resolveMethods());
+            router.add(routeConfig.getHost(), routeConfig.getPath(), cluster, routeConfig.resolveMethods());
         }
 
         router.build();

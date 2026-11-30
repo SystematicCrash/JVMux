@@ -345,8 +345,8 @@ public class YamlConfigLoader implements ConfigLoader {
      * Parses a single route mapping into a {@link RouteConfig}.
      */
     private RouteConfig parseRoute(Map<?, ?> map) {
+        String host = map.get("host") != null ? String.valueOf(map.get("host")).trim() : null;
         String path = map.get("path") != null ? String.valueOf(map.get("path")).trim() : "/*";
-        String prefix = map.get("prefix") != null ? String.valueOf(map.get("prefix")).trim() : null;
         String cluster = map.get("cluster") != null ? String.valueOf(map.get("cluster")).trim() : null;
 
         List<String> methods = new ArrayList<>();
@@ -360,8 +360,8 @@ public class YamlConfigLoader implements ConfigLoader {
         }
 
         return RouteConfig.builder()
+                .host(host)
                 .path(path)
-                .prefix(prefix)
                 .cluster(cluster)
                 .methods(methods)
                 .build();

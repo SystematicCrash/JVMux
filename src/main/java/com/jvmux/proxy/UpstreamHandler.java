@@ -88,7 +88,6 @@ public class UpstreamHandler implements AutoCloseable {
      */
     public @NotNull HttpResponse forward(@NotNull HttpRequest request) {
         LookupResult routeMatch = resolveRoute(request);
-        request.setPath(routeMatch.resolvedPath());
         return forwardWithRetry(routeMatch.cluster(), request);
     }
 
@@ -159,7 +158,11 @@ public class UpstreamHandler implements AutoCloseable {
      * Looks up the request in the route tree or throws a 404/405 HttpException on miss.
      */
     private @NotNull LookupResult resolveRoute(@NotNull HttpRequest request) {
-        var lookupResult = this.routeTree.lookup(request.getMethod(), request.getPath());
+        var lookupResult = this.routeTree.lookup(
+                request.getHeader(HttpHeader.HOST),
+                request.getMethod(),
+                request.getPath()
+        );
         if (lookupResult.kind() == LookupKind.NOT_FOUND) {
             throw HttpException.notFound();
         }

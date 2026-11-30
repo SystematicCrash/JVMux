@@ -157,7 +157,11 @@ clusters:
 
 routes:
   - path: "/"
-    prefix: "/webserver"
+    cluster: "helix"
+    methods: ["ANY"]
+
+  - host: "helix.webserver"
+    path: "/"
     cluster: "helix"
     methods: ["ANY"]
 
@@ -178,9 +182,5 @@ routes:
     methods: ["POST", "GET"]
 
   - path: "/api"
-    cluster: "default-api-cluster"
-    methods: ["ANY"]
-
-  - path: "/"
     cluster: "default-api-cluster"
     methods: ["ANY"]

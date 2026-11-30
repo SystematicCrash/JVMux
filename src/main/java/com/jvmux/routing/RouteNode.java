@@ -14,35 +14,32 @@ import java.util.Optional;
  */
 public class RouteNode {
 
-    /**
-     * Target backend cluster paired with the route prefix to strip before forwarding.
-     */
-    public record RouteTarget(@NotNull Cluster cluster, @NotNull String prefix) {}
-
     private final Map<String, RouteNode> children = new HashMap<>();
-    public final EnumMap<HttpMethod, RouteTarget> targets = new EnumMap<>(HttpMethod.class);
+    public final EnumMap<HttpMethod, Cluster> targets = new EnumMap<>(HttpMethod.class);
 
     /**
      * Recursively matches path segments against child nodes, falling back to
-     * targets on the deepest matched node as a prefix match.
+     * targets on the deepest matched node.
      */
     public @NotNull LookupResult lookup(
             @NotNull HttpMethod method,
             @NotNull String[] segments,
             int idx,
-            @NotNull String rawPath,
             @NotNull Map<String, String> params
     ) {
         if (idx == segments.length) {
-            return lookupTarget(method, rawPath);
+            return lookupTarget(method);
         }
 
         RouteNode child = children.get(segments[idx]);
-        if (child == null) {
-            return lookupTarget(method, rawPath);
+        if (child != null) {
+            LookupResult childResult = child.lookup(method, segments, idx + 1, params);
+            if (childResult.kind() != LookupKind.NOT_FOUND) {
+                return childResult;
+            }
         }
 
-        return child.lookup(method, segments, idx + 1, rawPath, params);
+        return lookupTarget(method);
     }
 
     public @NotNull RouteNode insert(@NotNull String segment) {
@@ -53,16 +50,14 @@ public class RouteNode {
      * Resolves an exact method or {@link HttpMethod#ANY} target on this node,
      * returning {@code METHOD_NOT_ALLOWED} or {@code NOT_FOUND} if unmatched.
      */
-    private @NotNull LookupResult lookupTarget(@NotNull HttpMethod method, @NotNull String rawPath) {
-        var targetOpt = Optional.ofNullable(targets.get(method))
+    private @NotNull LookupResult lookupTarget(@NotNull HttpMethod method) {
+        var clusterOpt = Optional.ofNullable(targets.get(method))
                 .or(() -> Optional.ofNullable(targets.get(HttpMethod.ANY)));
 
-        if (targetOpt.isPresent()) {
-            RouteTarget target = targetOpt.get();
+        if (clusterOpt.isPresent()) {
             return LookupResult.builder()
                     .kind(LookupKind.FOUND)
-                    .cluster(target.cluster())
-                    .resolvedPath(RouteTree.stripPrefix(rawPath, target.prefix()))
+                    .cluster(clusterOpt.get())
                     .build();
         }
 

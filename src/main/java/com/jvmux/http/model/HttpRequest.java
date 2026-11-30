@@ -2,31 +2,24 @@ package com.jvmux.http.model;
 
 import com.jvmux.http.body.BodyWriter;
 import com.jvmux.http.body.BodyWriterFactory;
-import com.jvmux.http.constant.HttpConstants;
 import com.jvmux.http.constant.HttpHeader;
 import com.jvmux.http.constant.HttpMethod;
 import com.jvmux.http.constant.HttpVersion;
 import lombok.Builder;
 import lombok.Getter;
-import lombok.Setter;
 
 import java.io.InputStream;
-import java.time.ZoneOffset;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Mutable representation of an HTTP request with headers, body stream, and proxy framing.
+ * Immutable representation of an HTTP request with headers, body stream, and proxy framing.
  */
 @Getter
 public class HttpRequest {
 
-    @Setter
-    private String path;
+    private final String path;
     private final HttpMethod method;
     private final HttpVersion version;
     private final Map<String, String> headers;
