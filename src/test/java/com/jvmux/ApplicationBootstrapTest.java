@@ -4,10 +4,12 @@ import com.jvmux.config.AdvancedConfig;
 import com.jvmux.config.ConfigException;
 import com.jvmux.config.JvmuxConfig;
 import com.jvmux.config.YamlConfigLoader;
-import com.jvmux.network.model.Cluster;
-import com.jvmux.network.proxy.MockUpstreamServer;
-import com.jvmux.network.routing.RouteTree;
-import com.jvmux.network.routing.Router;
+import com.jvmux.http.constant.HttpConstants;
+import com.jvmux.model.Cluster;
+import com.jvmux.proxy.MockUpstreamServer;
+import com.jvmux.routing.RouteTree;
+import com.jvmux.routing.Router;
+import com.jvmux.tcp.TcpConstants;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -58,16 +60,16 @@ class ApplicationBootstrapTest {
         RouteTree tree = router.build();
         assertNotNull(tree);
 
-        var lookupApi = tree.lookup(com.jvmux.network.http.constant.HttpMethod.GET, "/api");
-        assertEquals(com.jvmux.network.routing.LookupKind.FOUND, lookupApi.kind());
+        var lookupApi = tree.lookup(com.jvmux.http.constant.HttpMethod.GET, "/api");
+        assertEquals(com.jvmux.routing.LookupKind.FOUND, lookupApi.kind());
         assertEquals("api-cluster", lookupApi.cluster().name());
 
-        var lookupAuth = tree.lookup(com.jvmux.network.http.constant.HttpMethod.POST, "/auth");
-        assertEquals(com.jvmux.network.routing.LookupKind.FOUND, lookupAuth.kind());
+        var lookupAuth = tree.lookup(com.jvmux.http.constant.HttpMethod.POST, "/auth");
+        assertEquals(com.jvmux.routing.LookupKind.FOUND, lookupAuth.kind());
         assertEquals("auth-cluster", lookupAuth.cluster().name());
 
-        var lookupMethodNotAllowed = tree.lookup(com.jvmux.network.http.constant.HttpMethod.DELETE, "/api");
-        assertEquals(com.jvmux.network.routing.LookupKind.METHOD_NOT_ALLOWED, lookupMethodNotAllowed.kind());
+        var lookupMethodNotAllowed = tree.lookup(com.jvmux.http.constant.HttpMethod.DELETE, "/api");
+        assertEquals(com.jvmux.routing.LookupKind.METHOD_NOT_ALLOWED, lookupMethodNotAllowed.kind());
     }
 
     @Test
@@ -184,26 +186,26 @@ class ApplicationBootstrapTest {
         JvmuxConfig config = new YamlConfigLoader().load(yaml);
 
         Application.runScoped(config, app -> {
-            assertFalse(com.jvmux.network.tcp.Constants.isTcpNoDelay());
-            assertEquals(5000, com.jvmux.network.tcp.Constants.getServerIdleTimeout());
-            assertEquals(4000, com.jvmux.network.tcp.Constants.getClientIdleTimeout());
-            assertEquals(25, com.jvmux.network.http.constant.Constants.getMaxHeaderCount());
-            assertEquals(2048, com.jvmux.network.http.constant.Constants.getMaxHeaderSize());
-            assertEquals(1024, com.jvmux.network.http.constant.Constants.getMaxRequestLineLen());
-            assertEquals(4096, com.jvmux.network.http.constant.Constants.getReadBufferSize());
-            assertEquals(5000, com.jvmux.network.http.constant.Constants.getIdleTimeout());
-            assertEquals(12, com.jvmux.network.http.constant.Constants.getMaxRequests());
+            assertFalse(TcpConstants.isTcpNoDelay());
+            assertEquals(5000, TcpConstants.getServerIdleTimeout());
+            assertEquals(4000, TcpConstants.getClientIdleTimeout());
+            assertEquals(25, HttpConstants.getMaxHeaderCount());
+            assertEquals(2048, HttpConstants.getMaxHeaderSize());
+            assertEquals(1024, HttpConstants.getMaxRequestLineLen());
+            assertEquals(4096, HttpConstants.getReadBufferSize());
+            assertEquals(5000, HttpConstants.getIdleTimeout());
+            assertEquals(12, HttpConstants.getMaxRequests());
         });
 
-        assertTrue(com.jvmux.network.tcp.Constants.isTcpNoDelay());
-        assertEquals(15_000, com.jvmux.network.tcp.Constants.getServerIdleTimeout());
-        assertEquals(15_000, com.jvmux.network.tcp.Constants.getClientIdleTimeout());
-        assertEquals(100, com.jvmux.network.http.constant.Constants.getMaxHeaderCount());
-        assertEquals(8192, com.jvmux.network.http.constant.Constants.getMaxHeaderSize());
-        assertEquals(8192, com.jvmux.network.http.constant.Constants.getMaxRequestLineLen());
-        assertEquals(8192, com.jvmux.network.http.constant.Constants.getReadBufferSize());
-        assertEquals(15_000, com.jvmux.network.http.constant.Constants.getIdleTimeout());
-        assertEquals(50, com.jvmux.network.http.constant.Constants.getMaxRequests());
+        assertTrue(TcpConstants.isTcpNoDelay());
+        assertEquals(15_000, TcpConstants.getServerIdleTimeout());
+        assertEquals(15_000, TcpConstants.getClientIdleTimeout());
+        assertEquals(100, HttpConstants.getMaxHeaderCount());
+        assertEquals(8192, HttpConstants.getMaxHeaderSize());
+        assertEquals(8192, HttpConstants.getMaxRequestLineLen());
+        assertEquals(8192, HttpConstants.getReadBufferSize());
+        assertEquals(15_000, HttpConstants.getIdleTimeout());
+        assertEquals(50, HttpConstants.getMaxRequests());
 
         JvmuxConfig invalidConfig = JvmuxConfig.builder()
                 .advanced(AdvancedConfig.builder().maxRequests(0).build())

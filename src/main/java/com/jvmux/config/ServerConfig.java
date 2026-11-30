@@ -1,6 +1,6 @@
 package com.jvmux.config;
 
-import com.jvmux.network.model.Server;
+import com.jvmux.model.Server;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

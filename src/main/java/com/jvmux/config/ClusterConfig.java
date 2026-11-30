@@ -1,8 +1,8 @@
 package com.jvmux.config;
 
-import com.jvmux.network.balancer.BalancingStrategy;
-import com.jvmux.network.model.Cluster;
-import com.jvmux.network.model.Server;
+import com.jvmux.balancing.BalancingStrategy;
+import com.jvmux.model.Cluster;
+import com.jvmux.model.Server;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

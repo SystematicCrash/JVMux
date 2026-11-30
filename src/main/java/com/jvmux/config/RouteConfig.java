@@ -1,6 +1,6 @@
 package com.jvmux.config;
 
-import com.jvmux.network.http.constant.HttpMethod;
+import com.jvmux.http.constant.HttpMethod;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

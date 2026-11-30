@@ -1,12 +1,12 @@
 package com.jvmux.observability;
 
 import com.jvmux.config.TelemetryConfig;
-import com.jvmux.network.http.constant.HttpHeader;
-import com.jvmux.network.http.model.HttpRequest;
-import com.jvmux.network.http.model.HttpResponse;
-import com.jvmux.network.model.Client;
-import com.jvmux.network.model.Cluster;
-import com.jvmux.network.model.Server;
+import com.jvmux.http.constant.HttpHeader;
+import com.jvmux.http.model.HttpRequest;
+import com.jvmux.http.model.HttpResponse;
+import com.jvmux.model.Client;
+import com.jvmux.model.Cluster;
+import com.jvmux.model.Server;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;

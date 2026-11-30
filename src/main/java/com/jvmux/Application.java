@@ -4,10 +4,12 @@ import com.jvmux.config.AdvancedConfig;
 import com.jvmux.config.JvmuxConfig;
 import com.jvmux.config.ListenerConfig;
 import com.jvmux.config.YamlConfigLoader;
-import com.jvmux.network.proxy.ProxyRelay;
-import com.jvmux.network.routing.RouteTree;
-import com.jvmux.network.routing.Router;
-import com.jvmux.network.tcp.TCPServer;
+import com.jvmux.http.constant.HttpConstants;
+import com.jvmux.proxy.ProxyRelay;
+import com.jvmux.routing.RouteTree;
+import com.jvmux.routing.Router;
+import com.jvmux.tcp.TcpConstants;
+import com.jvmux.tcp.TcpServer;
 import com.jvmux.observability.JvmuxEventListener;
 import com.jvmux.observability.JvmuxTelemetry;
 import lombok.Getter;
@@ -31,7 +33,7 @@ public class Application implements AutoCloseable {
     private final @NotNull RouteTree routeTree;
     @Getter
     private final @NotNull JvmuxTelemetry telemetry;
-    private TCPServer tcpServer;
+    private TcpServer tcpServer;
     private ExecutorService executor;
     /**
      * Indicates whether the accept loop is currently active across threads.
@@ -156,7 +158,7 @@ public class Application implements AutoCloseable {
      */
     public void start() throws Exception {
         ListenerConfig listener = config.getListener();
-        this.tcpServer = new TCPServer(listener.getHost(), listener.getPort(), listener.getBacklog());
+        this.tcpServer = new TcpServer(listener.getHost(), listener.getPort(), listener.getBacklog());
         this.executor = Executors.newVirtualThreadPerTaskExecutor();
         this.running = true;
 
@@ -212,7 +214,7 @@ public class Application implements AutoCloseable {
     }
 
     private static void configureNetwork(@NotNull AdvancedConfig advanced) {
-        com.jvmux.network.tcp.Constants.configure(advanced);
-        com.jvmux.network.http.constant.Constants.configure(advanced);
+        TcpConstants.configure(advanced);
+        HttpConstants.configure(advanced);
     }
 }

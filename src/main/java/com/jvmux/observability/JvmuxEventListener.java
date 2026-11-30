@@ -1,12 +1,12 @@
 package com.jvmux.observability;
 
 import com.jvmux.config.JvmuxConfig;
-import com.jvmux.network.http.exception.HttpException;
-import com.jvmux.network.http.model.HttpRequest;
-import com.jvmux.network.http.model.HttpResponse;
-import com.jvmux.network.model.Client;
-import com.jvmux.network.model.Cluster;
-import com.jvmux.network.model.Server;
+import com.jvmux.http.exception.HttpException;
+import com.jvmux.http.model.HttpRequest;
+import com.jvmux.http.model.HttpResponse;
+import com.jvmux.model.Client;
+import com.jvmux.model.Cluster;
+import com.jvmux.model.Server;
 import io.opentelemetry.api.trace.Span;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;

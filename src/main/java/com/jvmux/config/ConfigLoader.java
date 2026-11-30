@@ -1,6 +1,6 @@
 package com.jvmux.config;
 
-import com.jvmux.network.model.Cluster;
+import com.jvmux.model.Cluster;
 
 import java.io.InputStream;
 import java.nio.file.Path;

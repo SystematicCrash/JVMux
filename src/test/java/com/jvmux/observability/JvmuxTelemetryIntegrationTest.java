@@ -5,7 +5,7 @@ import com.jvmux.config.ConfigException;
 import com.jvmux.config.JvmuxConfig;
 import com.jvmux.config.TelemetryConfig;
 import com.jvmux.config.YamlConfigLoader;
-import com.jvmux.network.proxy.MockUpstreamServer;
+import com.jvmux.proxy.MockUpstreamServer;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
@@ -208,12 +208,12 @@ class JvmuxTelemetryIntegrationTest {
                 .setLoggerProvider(loggerProvider)
                 .build();
 
-        var request = com.jvmux.network.http.model.HttpRequest.builder()
-                .method(com.jvmux.network.http.constant.HttpMethod.GET)
+        var request = com.jvmux.http.model.HttpRequest.builder()
+                .method(com.jvmux.http.constant.HttpMethod.GET)
                 .path("/boom")
                 .headers(Map.of())
                 .build();
-        var client = new com.jvmux.network.model.Client("127.0.0.1", 12345, 8080);
+        var client = new com.jvmux.model.Client("127.0.0.1", 12345, 8080);
         RuntimeException failure = new RuntimeException("upstream down", new java.io.IOException("connection reset"));
         var stacktraceKey = io.opentelemetry.api.common.AttributeKey.stringKey("exception.stacktrace");
 
