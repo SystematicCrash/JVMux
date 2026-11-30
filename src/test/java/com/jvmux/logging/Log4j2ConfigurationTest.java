@@ -25,16 +25,13 @@ class Log4j2ConfigurationTest {
         Configuration configuration = context.getConfiguration();
         assertNotNull(configuration);
 
-        // Verify configured appenders exist
         assertTrue(configuration.getAppenders().containsKey("Console"), "Expected Console appender to be configured");
         assertTrue(configuration.getAppenders().containsKey("RollingFile"), "Expected RollingFile appender to be configured");
         assertTrue(configuration.getAppenders().containsKey("OpenTelemetryAppender"), "Expected OpenTelemetryAppender to be configured");
 
-        // Verify root and com.jvmux logger levels
         assertNotNull(configuration.getLoggerConfig("com.jvmux"));
         assertEquals(Level.INFO, configuration.getLoggerConfig("com.jvmux").getLevel());
 
-        // Emit log messages to verify formatting without exceptions
         logger.info("Log4j 2 configured successfully for JVMux");
         logger.debug("Debug log message test");
     }

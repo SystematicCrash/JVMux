@@ -29,8 +29,6 @@ public enum HttpMethod {
 
     private final String value;
 
-    // Fast O(1) reverse lookup map populated once at startup
-    // Explicitly excludes ANY so clients cannot send "ANY" over the wire
     private static final Map<String, HttpMethod> LOOKUP = Arrays.stream(values())
             .filter(method -> method != ANY)
             .collect(Collectors.toUnmodifiableMap(

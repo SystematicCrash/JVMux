@@ -38,18 +38,18 @@ public class HeaderParser {
             throw new IllegalArgumentException("Header section cannot be empty");
         }
 
-        if (raw.length > MAX_HEADER_COUNT) {
+        if (raw.length > getMaxHeaderCount()) {
             throw new IllegalArgumentException(String.format(
                     "Header count (%d) exceeds maximum allowed limit (%d)",
-                    raw.length, MAX_HEADER_COUNT
+                    raw.length, getMaxHeaderCount()
             ));
         }
 
         int totalLength = Arrays.stream(raw).mapToInt(String::length).sum();
-        if (totalLength > MAX_HEADER_SIZE) {
+        if (totalLength > getMaxHeaderSize()) {
             throw new IllegalArgumentException(String.format(
                     "Total header size (%d bytes) exceeds maximum allowed limit (%d bytes)",
-                    totalLength, MAX_HEADER_SIZE
+                    totalLength, getMaxHeaderSize()
             ));
         }
 

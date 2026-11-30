@@ -28,6 +28,9 @@ public class JvmuxConfig {
     private @NotNull TelemetryConfig telemetry = new TelemetryConfig();
 
     @Builder.Default
+    private @NotNull AdvancedConfig advanced = new AdvancedConfig();
+
+    @Builder.Default
     private @NotNull List<ClusterConfig> clusters = new ArrayList<>();
 
     @Builder.Default

@@ -143,7 +143,6 @@ class JvmuxTelemetryIntegrationTest {
                 }
                 assertTrue(app.getPort() > 0);
 
-                // 1. Send valid request carrying incoming W3C traceparent
                 HttpRawResponse okResp = sendHttpGet(app.getPort(), "/trace-test", incomingTraceparent);
                 assertTrue(okResp.statusLine.contains("200 OK"));
                 assertEquals(incomingTraceId, okResp.headers.get("x-trace-id"));
@@ -152,7 +151,6 @@ class JvmuxTelemetryIntegrationTest {
                 assertNotNull(okResp.headers.get("server-timing"));
                 assertTrue(okResp.headers.get("server-timing").startsWith("jvmux;dur="));
 
-                // 2. Send unmapped request expecting 404 with trace correlation headers
                 HttpRawResponse notFoundResp = sendHttpGet(app.getPort(), "/missing", null);
                 assertTrue(notFoundResp.statusLine.contains("404"));
                 assertNotNull(notFoundResp.headers.get("x-trace-id"));
@@ -162,7 +160,6 @@ class JvmuxTelemetryIntegrationTest {
                 serverFuture.get(2, TimeUnit.SECONDS);
             });
 
-            // Assert Spans
             List<SpanData> spans = spanExporter.getFinishedSpanItems();
             assertTrue(spans.stream().anyMatch(s ->
                     s.getKind() == SpanKind.SERVER
@@ -185,14 +182,12 @@ class JvmuxTelemetryIntegrationTest {
                             && Long.valueOf(404L).equals(s.getAttributes().get(JvmuxTelemetry.ATTR_HTTP_STATUS))
             ), "Expected ERROR SERVER span for 404 route miss");
 
-            // Assert Metrics
             Collection<MetricData> metrics = metricReader.collectAllMetrics();
             assertTrue(metrics.stream().anyMatch(m -> "jvmux.proxy.requests".equals(m.getName())));
             assertTrue(metrics.stream().anyMatch(m -> "jvmux.proxy.request.duration".equals(m.getName())));
             assertTrue(metrics.stream().anyMatch(m -> "jvmux.upstream.requests".equals(m.getName())));
             assertTrue(metrics.stream().anyMatch(m -> "jvmux.upstream.duration".equals(m.getName())));
 
-            // Assert Log4j 2 -> OTel LogRecords with Trace Correlation
             List<LogRecordData> logs = logExporter.getFinishedLogRecordItems();
             assertTrue(logs.stream().anyMatch(lr ->
                     lr.getBodyValue() != null
@@ -222,7 +217,6 @@ class JvmuxTelemetryIntegrationTest {
         RuntimeException failure = new RuntimeException("upstream down", new java.io.IOException("connection reset"));
         var stacktraceKey = io.opentelemetry.api.common.AttributeKey.stringKey("exception.stacktrace");
 
-        // 1. Default (includeStackTrace = false): concise error summary, no stacktrace attached
         try (JvmuxTelemetry withoutStack = JvmuxTelemetry.forTesting(sdk, true, false)) {
             logExporter.reset();
             var span = withoutStack.startServerSpan(io.opentelemetry.context.Context.current(), request, client);
@@ -240,7 +234,6 @@ class JvmuxTelemetryIntegrationTest {
 
         logExporter.reset();
 
-        // 2. Enabled (includeStackTrace = true): full exception stacktrace included
         try (JvmuxTelemetry withStack = JvmuxTelemetry.forTesting(sdk, true, true)) {
             var span = withStack.startServerSpan(io.opentelemetry.context.Context.current(), request, client);
             withStack.events().onRequestFailed(request, client, null, null, span, failure, 502, 4.5);

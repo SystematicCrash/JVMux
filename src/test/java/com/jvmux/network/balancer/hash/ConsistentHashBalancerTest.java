@@ -79,7 +79,6 @@ class ConsistentHashBalancerTest {
         Server before = balancer.select(clusterBefore, context);
         assertNotNull(before);
 
-        // Add a third server
         Server server3 = new Server("10.0.0.3", 8080, (byte) 1, true);
         Cluster clusterAfter = new Cluster("hash-cluster", Set.of(server1, server2, server3));
 

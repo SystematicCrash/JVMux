@@ -37,10 +37,8 @@ class HeaderReaderTest {
         String data = "GET / HTTP/1.1\r\nHost: loc";
         ByteArrayInputStream in = new ByteArrayInputStream(data.getBytes(StandardCharsets.US_ASCII));
 
-        // Downstream client EOF
         assertThrows(EOFException.class, () -> HeaderReader.readHeaders(in, false));
 
-        // Upstream backend EOF
         ByteArrayInputStream inUpstream = new ByteArrayInputStream(data.getBytes(StandardCharsets.US_ASCII));
         HttpException ex = assertThrows(HttpException.class, () -> HeaderReader.readHeaders(inUpstream, true));
         assertEquals(502, ex.getStatus());
@@ -48,7 +46,6 @@ class HeaderReaderTest {
 
     @Test
     void shouldThrowWhenHeadersExceedMaxSize() {
-        // Create headers > 8192 bytes
         StringBuilder sb = new StringBuilder("GET / HTTP/1.1\r\n");
         while (sb.length() < 9000) {
             sb.append("X-Large-Header: 12345678901234567890\r\n");

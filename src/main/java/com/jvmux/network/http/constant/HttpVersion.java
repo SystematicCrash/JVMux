@@ -20,7 +20,6 @@ public enum HttpVersion {
 
     private final String value;
 
-    // Precomputed O(1) reverse-lookup table populated once at class-load
     private static final Map<String, HttpVersion> LOOKUP = Arrays.stream(values())
             .collect(Collectors.toUnmodifiableMap(
                     HttpVersion::value,

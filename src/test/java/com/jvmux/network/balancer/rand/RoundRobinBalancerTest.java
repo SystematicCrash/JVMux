@@ -17,7 +17,6 @@ class RoundRobinBalancerTest {
         Server server2 = new Server("10.0.0.2", 8080, (byte) 1, true);
         Server server3 = new Server("10.0.0.3", 8080, (byte) 1, true);
 
-        // Keep order consistent for sequential checking
         List<Server> orderedServers = List.of(server1, server2, server3);
         Cluster cluster = new Cluster("rr-cluster", new LinkedHashSet<>(orderedServers));
 

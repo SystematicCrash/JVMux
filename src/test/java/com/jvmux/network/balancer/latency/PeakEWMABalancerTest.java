@@ -15,7 +15,6 @@ class PeakEWMABalancerTest {
         Server fastServer = new Server("10.0.0.1", 8080, (byte) 1, true);
         Server slowServer = new Server("10.0.0.2", 8080, (byte) 1, true);
 
-        // Record response times: 10ms vs 100ms in nanoseconds
         fastServer.recordResponseTime(10_000_000L);
         slowServer.recordResponseTime(100_000_000L);
 
@@ -40,7 +39,6 @@ class PeakEWMABalancerTest {
 
         assertEquals(server2, balancer.select(cluster));
 
-        // Now server2 degrades significantly
         for (int i = 0; i < 10; i++) {
             server2.recordResponseTime(200_000_000L);
         }

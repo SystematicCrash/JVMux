@@ -43,10 +43,10 @@ public class RequestParser {
             throw new IllegalArgumentException("Malformed request-line: line is empty");
         }
 
-        if (line.length() > MAX_REQUEST_LINE_LEN) {
+        if (line.length() > getMaxRequestLineLen()) {
             throw new IllegalArgumentException(String.format(
                     "Request-line length (%d bytes) exceeds maximum allowed limit (%d bytes)",
-                    line.length(), MAX_REQUEST_LINE_LEN
+                    line.length(), getMaxRequestLineLen()
             ));
         }
 

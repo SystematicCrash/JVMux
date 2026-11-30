@@ -1,10 +1,10 @@
 package com.jvmux.network.http.body;
 
+import com.jvmux.network.http.constant.Constants;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-
-import static com.jvmux.network.http.constant.Constants.READ_BUFFER_SIZE;
 
 /**
  * Relays a fixed number of body bytes determined by Content-Length.
@@ -23,7 +23,7 @@ public class FixedBodyWriter extends BodyWriter {
     @Override
     public void write(OutputStream clientOut) throws IOException {
         var remaining = this.length;
-        var buffer = new byte[READ_BUFFER_SIZE];
+        var buffer = new byte[Constants.getReadBufferSize()];
 
         while (remaining > 0) {
             var toRead = (int) Math.min(remaining, buffer.length);

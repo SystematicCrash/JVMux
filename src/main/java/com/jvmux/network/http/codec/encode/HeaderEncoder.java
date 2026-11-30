@@ -44,7 +44,7 @@ public class HeaderEncoder {
      * Builds the Keep-Alive header parameter string from configured idle timeout and max requests.
      */
     public static String formatKeepAlive() {
-        return "timeout=" + Constants.IDLE_TIMEOUT + ", max=" + Constants.MAX_REQUESTS;
+        return "timeout=" + Constants.getIdleTimeout() + ", max=" + Constants.getMaxRequests();
     }
 
     /**

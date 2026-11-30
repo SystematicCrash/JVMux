@@ -33,15 +33,12 @@ class BodyWriterTest {
         ByteArrayInputStream in = new ByteArrayInputStream(bytes);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
 
-        FixedBodyWriter writer = new FixedBodyWriter(in, 100); // Expect 100 bytes, only 5 present
+        FixedBodyWriter writer = new FixedBodyWriter(in, 100);
         assertThrows(IOException.class, () -> writer.write(out));
     }
 
     @Test
     void shouldWriteChunkedBodyProperly() throws IOException {
-        // Chunk 1: "5\r\nhello\r\n"
-        // Chunk 2: "6\r\n world\r\n"
-        // Final: "0\r\n\r\n"
         String rawChunked = "5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n";
         byte[] bytes = rawChunked.getBytes(StandardCharsets.US_ASCII);
 
@@ -72,19 +69,15 @@ class BodyWriterTest {
     void shouldCreateAppropriateWriterFromFactory() {
         ByteArrayInputStream in = new ByteArrayInputStream(new byte[0]);
 
-        // Null headers
         assertTrue(BodyWriterFactory.create(in, null).isEmpty());
 
-        // Empty headers
         assertTrue(BodyWriterFactory.create(in, new HashMap<>()).isEmpty());
 
-        // Chunked
         Map<String, String> chunkedHeaders = Map.of("transfer-encoding", "chunked");
         Optional<BodyWriter> chunkedWriter = BodyWriterFactory.create(in, chunkedHeaders);
         assertTrue(chunkedWriter.isPresent());
         assertInstanceOf(ChunkedBodyWriter.class, chunkedWriter.get());
 
-        // Fixed length
         Map<String, String> fixedHeaders = Map.of("content-length", "128");
         Optional<BodyWriter> fixedWriter = BodyWriterFactory.create(in, fixedHeaders);
         assertTrue(fixedWriter.isPresent());

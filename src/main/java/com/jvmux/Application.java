@@ -1,5 +1,6 @@
 package com.jvmux;
 
+import com.jvmux.config.AdvancedConfig;
 import com.jvmux.config.JvmuxConfig;
 import com.jvmux.config.ListenerConfig;
 import com.jvmux.config.YamlConfigLoader;
@@ -51,6 +52,8 @@ public class Application implements AutoCloseable {
             @NotNull RouteTree routeTree,
             @NotNull JvmuxTelemetry telemetry
     ) {
+        config.getAdvanced().validate();
+        configureNetwork(config.getAdvanced());
         this.config = config;
         this.routeTree = routeTree;
         this.telemetry = telemetry;
@@ -92,6 +95,7 @@ public class Application implements AutoCloseable {
      * Builds routing and telemetry from config and runs the action inside an auto-closed scope.
      */
     public static void runScoped(@NotNull JvmuxConfig config, @NotNull ScopedConsumer action) throws Exception {
+        config.getAdvanced().validate();
         RouteTree routeTree = Router.fromConfig(config).build();
         JvmuxTelemetry telemetry = JvmuxTelemetry.fromConfig(config.getTelemetry());
         try (Application app = new Application(config, routeTree, telemetry)) {
@@ -107,6 +111,7 @@ public class Application implements AutoCloseable {
             @NotNull JvmuxTelemetry telemetry,
             @NotNull ScopedConsumer action
     ) throws Exception {
+        config.getAdvanced().validate();
         RouteTree routeTree = Router.fromConfig(config).build();
         try (Application app = new Application(config, routeTree, telemetry)) {
             action.accept(app);
@@ -185,20 +190,29 @@ public class Application implements AutoCloseable {
      */
     @Override
     public void close() throws Exception {
-        if (!running && (tcpServer == null || tcpServer.isClosed())) {
+        try {
+            if (!running && (tcpServer == null || tcpServer.isClosed())) {
+                telemetry.close();
+                return;
+            }
+            telemetry.events().onShutdownStarted();
+            this.running = false;
+            if (tcpServer != null && !tcpServer.isClosed()) {
+                tcpServer.close();
+            }
+            if (executor != null && !executor.isShutdown()) {
+                executor.shutdownNow();
+                executor.awaitTermination(500, TimeUnit.MILLISECONDS);
+            }
             telemetry.close();
-            return;
+            telemetry.events().onShutdownCompleted();
+        } finally {
+            configureNetwork(new AdvancedConfig());
         }
-        telemetry.events().onShutdownStarted();
-        this.running = false;
-        if (tcpServer != null && !tcpServer.isClosed()) {
-            tcpServer.close();
-        }
-        if (executor != null && !executor.isShutdown()) {
-            executor.shutdownNow();
-            executor.awaitTermination(500, TimeUnit.MILLISECONDS);
-        }
-        telemetry.close();
-        telemetry.events().onShutdownCompleted();
+    }
+
+    private static void configureNetwork(@NotNull AdvancedConfig advanced) {
+        com.jvmux.network.tcp.Constants.configure(advanced);
+        com.jvmux.network.http.constant.Constants.configure(advanced);
     }
 }

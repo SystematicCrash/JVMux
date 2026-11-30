@@ -5,9 +5,6 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 
-import static com.jvmux.network.tcp.Constants.SERVER_IDLE_TIMEOUT;
-import static com.jvmux.network.tcp.Constants.TCP_NO_DELAY;
-
 /**
  * Thin wrapper around ServerSocket that applies proxy timeouts and TCP_NODELAY to accepted clients.
  */
@@ -33,8 +30,8 @@ public class TCPServer implements AutoCloseable {
     public Socket accept() throws IOException {
         var socket = this.serverSocket.accept();
 
-        socket.setSoTimeout(SERVER_IDLE_TIMEOUT);
-        socket.setTcpNoDelay(TCP_NO_DELAY);
+        socket.setSoTimeout(Constants.getServerIdleTimeout());
+        socket.setTcpNoDelay(Constants.isTcpNoDelay());
 
         return socket;
     }

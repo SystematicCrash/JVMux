@@ -57,7 +57,7 @@ public class DownstreamHandler implements AutoCloseable {
      * Writes an HTTP response to the client and closes the socket if keep-alive limits are reached.
      */
     public void forward(@NotNull HttpResponse response) {
-        boolean last = wannaClose || requestCount == Constants.MAX_REQUESTS || response.isCloseConnection();
+        boolean last = wannaClose || requestCount == Constants.getMaxRequests() || response.isCloseConnection();
 
         if (last) response.setAsLast();
 

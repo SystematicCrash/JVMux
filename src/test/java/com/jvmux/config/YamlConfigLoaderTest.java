@@ -392,5 +392,83 @@ class YamlConfigLoaderTest {
 
         assertTrue(clusterMap.containsKey("media-cluster"));
         assertEquals(BalancingStrategy.POWER_OF_TWO_CHOICES, clusterMap.get("media-cluster").strategy());
+
+        AdvancedConfig advanced = config.getAdvanced();
+        assertNotNull(advanced);
+        assertTrue(advanced.isTcpNoDelay());
+        assertEquals(15_000, advanced.getServerIdleTimeout());
+        assertEquals(15_000, advanced.getClientIdleTimeout());
+        assertEquals(100, advanced.getMaxHeaderCount());
+        assertEquals(8192, advanced.getMaxHeaderSize());
+        assertEquals(8192, advanced.getMaxRequestLineLen());
+        assertEquals(8192, advanced.getReadBufferSize());
+        assertEquals(50, advanced.getMaxRequests());
+    }
+
+    @Test
+    @DisplayName("Should parse advanced configuration with defaults for omitted fields and camelCase support")
+    void shouldParseAdvancedConfigurationAndApplyDefaults() {
+        String partialYaml = """
+                advanced:
+                  tcp_no_delay: false
+                  max_requests: 25
+                """;
+        AdvancedConfig partial = loader.load(partialYaml).getAdvanced();
+        assertFalse(partial.isTcpNoDelay());
+        assertEquals(25, partial.getMaxRequests());
+        assertEquals(15_000, partial.getServerIdleTimeout());
+        assertEquals(15_000, partial.getClientIdleTimeout());
+        assertEquals(100, partial.getMaxHeaderCount());
+        assertEquals(8192, partial.getMaxHeaderSize());
+        assertEquals(8192, partial.getMaxRequestLineLen());
+        assertEquals(8192, partial.getReadBufferSize());
+
+        String camelYaml = """
+                advanced:
+                  tcpNoDelay: false
+                  serverIdleTimeout: 5000
+                  clientIdleTimeout: 3000
+                  maxHeaderCount: 50
+                  maxHeaderSize: 4096
+                  maxRequestLineLen: 2048
+                  readBufferSize: 16384
+                  maxRequests: 10
+                """;
+        AdvancedConfig full = loader.load(camelYaml).getAdvanced();
+        assertFalse(full.isTcpNoDelay());
+        assertEquals(5000, full.getServerIdleTimeout());
+        assertEquals(3000, full.getClientIdleTimeout());
+        assertEquals(50, full.getMaxHeaderCount());
+        assertEquals(4096, full.getMaxHeaderSize());
+        assertEquals(2048, full.getMaxRequestLineLen());
+        assertEquals(16384, full.getReadBufferSize());
+        assertEquals(10, full.getMaxRequests());
+    }
+
+    @Test
+    @DisplayName("Should reject out-of-range or invalid advanced configuration values")
+    void shouldRejectInvalidAdvancedConfiguration() {
+        List<String> invalidConfigs = List.of(
+                "advanced: invalid",
+                "advanced:\n  tcp_no_delay: maybe",
+                "advanced:\n  server_idle_timeout: 0",
+                "advanced:\n  server_idle_timeout: 999999",
+                "advanced:\n  client_idle_timeout: 50",
+                "advanced:\n  client_idle_timeout: 300001",
+                "advanced:\n  max_header_count: 0",
+                "advanced:\n  max_header_count: 1001",
+                "advanced:\n  max_header_size: 512",
+                "advanced:\n  max_header_size: 2097152",
+                "advanced:\n  max_request_line_len: 64",
+                "advanced:\n  max_request_line_len: 100000",
+                "advanced:\n  read_buffer_size: 256",
+                "advanced:\n  read_buffer_size: 2097152",
+                "advanced:\n  max_requests: 0",
+                "advanced:\n  max_requests: 100001"
+        );
+
+        for (String yaml : invalidConfigs) {
+            assertThrows(ConfigException.class, () -> loader.load(yaml), "Expected ConfigException for:\n" + yaml);
+        }
     }
 }

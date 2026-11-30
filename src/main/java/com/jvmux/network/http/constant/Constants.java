@@ -1,7 +1,10 @@
 package com.jvmux.network.http.constant;
 
+import com.jvmux.config.AdvancedConfig;
 import lombok.AccessLevel;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Set;
 
@@ -22,12 +25,35 @@ public final class Constants {
     public static final String CRLF = "\r\n";
 
     // limitations
-    public static final int MAX_HEADER_COUNT = 100;
-    public static final int MAX_HEADER_SIZE = 8 * 1024;
-    public static final int MAX_REQUEST_LINE_LEN = 8 * 1024;
-    public static final int READ_BUFFER_SIZE = 8 * 1024;
-    public static final int IDLE_TIMEOUT = com.jvmux.network.tcp.Constants.SERVER_IDLE_TIMEOUT;
-    public static final int MAX_REQUESTS = 5;
+    @Getter
+    private static int maxHeaderCount;
+    @Getter
+    private static int maxHeaderSize;
+    @Getter
+    private static int maxRequestLineLen;
+    @Getter
+    private static int readBufferSize;
+    @Getter
+    private static int idleTimeout;
+    @Getter
+    private static int maxRequests;
+
+    static {
+        configure(new AdvancedConfig());
+    }
+
+    /**
+     * Applies validated HTTP tuning settings from {@link AdvancedConfig}.
+     */
+    public static void configure(@NotNull AdvancedConfig config) {
+        config.validate();
+        maxHeaderCount = config.getMaxHeaderCount();
+        maxHeaderSize = config.getMaxHeaderSize();
+        maxRequestLineLen = config.getMaxRequestLineLen();
+        readBufferSize = config.getReadBufferSize();
+        idleTimeout = config.getServerIdleTimeout();
+        maxRequests = config.getMaxRequests();
+    }
 
     // validation
     public static final Set<String> VALID_METHODS = Set.of(

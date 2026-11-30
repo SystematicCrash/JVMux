@@ -15,7 +15,7 @@ import static com.jvmux.network.http.constant.Constants.*;
  */
 public class ChunkedBodyWriter extends BodyWriter {
 
-    private final byte[] buffer = new byte[Constants.READ_BUFFER_SIZE];
+    private final byte[] buffer = new byte[Constants.getReadBufferSize()];
 
     public ChunkedBodyWriter(InputStream inputStream) {
         super(inputStream);

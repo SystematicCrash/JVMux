@@ -40,7 +40,7 @@ public final class HeaderReader {
 
             buffer.write(b);
 
-            if (buffer.size() > MAX_HEADER_SIZE) {
+            if (buffer.size() > getMaxHeaderSize()) {
                 if (isUpstream) {
                     throw HttpException.badGateway();
                 }

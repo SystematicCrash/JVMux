@@ -128,7 +128,6 @@ public class YamlConfigLoader implements ConfigLoader {
         }
 
         if (root instanceof List<?> list) {
-            // User provided a top-level list of clusters
             List<ClusterConfig> clusterConfigs = parseClusterList(list);
             return JvmuxConfig.builder().clusters(clusterConfigs).build();
         }
@@ -139,25 +138,28 @@ public class YamlConfigLoader implements ConfigLoader {
 
         JvmuxConfig config = new JvmuxConfig();
 
-        // 1. Parse listener if present
         Object listenerObj = rootMap.get("listener");
         if (listenerObj instanceof Map<?, ?> listenerMap) {
             config.setListener(parseListener(listenerMap));
         }
 
-        // 2. Parse telemetry if present
         Object telemetryObj = rootMap.get("telemetry");
         if (telemetryObj instanceof Map<?, ?> telemetryMap) {
             config.setTelemetry(parseTelemetry(telemetryMap));
         }
 
-        // 3. Parse clusters
+        Object advancedObj = rootMap.get("advanced");
+        if (advancedObj instanceof Map<?, ?> advancedMap) {
+            config.setAdvanced(parseAdvanced(advancedMap));
+        } else if (advancedObj != null) {
+            throw new ConfigException("Expected 'advanced' section to be a mapping, got: " + advancedObj.getClass().getSimpleName());
+        }
+
         Object clustersObj = rootMap.get("clusters");
         if (clustersObj instanceof List<?> clusterList) {
             config.setClusters(parseClusterList(clusterList));
         }
 
-        // 4. Parse routes if present
         Object routesObj = rootMap.get("routes");
         if (routesObj instanceof List<?> routeList) {
             config.setRoutes(parseRouteList(routeList));
@@ -201,6 +203,36 @@ public class YamlConfigLoader implements ConfigLoader {
         }
 
         return builder.build();
+    }
+
+    /**
+     * Extracts and validates advanced TCP/HTTP tuning settings from a YAML mapping.
+     */
+    private AdvancedConfig parseAdvanced(Map<?, ?> map) {
+        AdvancedConfig.AdvancedConfigBuilder builder = AdvancedConfig.builder();
+
+        Object tcpNoDelay = firstPresent(map, "tcp_no_delay", "tcpNoDelay");
+        if (tcpNoDelay != null) {
+            builder.tcpNoDelay(parseBoolean(tcpNoDelay, "advanced.tcp_no_delay"));
+        }
+        Optional.ofNullable(parseOptionalInt(map, "server_idle_timeout", "serverIdleTimeout"))
+                .ifPresent(builder::serverIdleTimeout);
+        Optional.ofNullable(parseOptionalInt(map, "client_idle_timeout", "clientIdleTimeout"))
+                .ifPresent(builder::clientIdleTimeout);
+        Optional.ofNullable(parseOptionalInt(map, "max_header_count", "maxHeaderCount"))
+                .ifPresent(builder::maxHeaderCount);
+        Optional.ofNullable(parseOptionalInt(map, "max_header_size", "maxHeaderSize"))
+                .ifPresent(builder::maxHeaderSize);
+        Optional.ofNullable(parseOptionalInt(map, "max_request_line_len", "maxRequestLineLen"))
+                .ifPresent(builder::maxRequestLineLen);
+        Optional.ofNullable(parseOptionalInt(map, "read_buffer_size", "readBufferSize"))
+                .ifPresent(builder::readBufferSize);
+        Optional.ofNullable(parseOptionalInt(map, "max_requests", "maxRequests"))
+                .ifPresent(builder::maxRequests);
+
+        AdvancedConfig advanced = builder.build();
+        advanced.validate();
+        return advanced;
     }
 
     /**
@@ -343,6 +375,24 @@ public class YamlConfigLoader implements ConfigLoader {
             return map.get(snakeKey);
         }
         return map.get(camelKey);
+    }
+
+    private Integer parseOptionalInt(Map<?, ?> map, String snakeKey, String camelKey) {
+        Object val = firstPresent(map, snakeKey, camelKey);
+        if (val == null) {
+            return null;
+        }
+        return parseInt(val, "advanced." + snakeKey);
+    }
+
+    private boolean parseBoolean(Object value, String fieldName) {
+        if (value instanceof Boolean b) {
+            return b;
+        }
+        String str = String.valueOf(value).trim().toLowerCase(Locale.ROOT);
+        if ("true".equals(str)) return true;
+        if ("false".equals(str)) return false;
+        throw new ConfigException("Invalid boolean value for field '" + fieldName + "': " + value);
     }
 
     /**

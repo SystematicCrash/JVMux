@@ -35,11 +35,9 @@ class HttpClientServerTest {
                 .body(new ByteArrayInputStream(bodyBytes))
                 .build();
 
-        // Client writes request to stream
         ByteArrayOutputStream pipe = new ByteArrayOutputStream();
         HttpClient.writeRequest(originalRequest, pipe);
 
-        // Server reads request from stream
         ByteArrayInputStream serverIn = new ByteArrayInputStream(pipe.toByteArray());
         HttpRequest receivedRequest = HttpServer.readRequest(serverIn);
 
@@ -70,11 +68,9 @@ class HttpClientServerTest {
                 .body(new ByteArrayInputStream(bodyBytes))
                 .build();
 
-        // Server writes response to stream
         ByteArrayOutputStream pipe = new ByteArrayOutputStream();
         HttpServer.writeResponse(originalResponse, pipe);
 
-        // Client reads response from stream
         ByteArrayInputStream clientIn = new ByteArrayInputStream(pipe.toByteArray());
         HttpResponse receivedResponse = HttpClient.readResponse(clientIn);
 
