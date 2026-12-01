@@ -221,7 +221,7 @@ class HostRoutingAndDuplicateTest {
                 "example.com?a=1"
         );
         for (String host : invalidHosts) {
-            assertThrows(ConfigException.class, () -> RouteTree.normalizeHost(host));
+            assertThrows(ConfigException.class, () -> RouteNormalizer.normalizeHost(host));
         }
     }
 

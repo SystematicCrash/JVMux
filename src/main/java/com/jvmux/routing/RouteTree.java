@@ -6,19 +6,15 @@ import com.jvmux.model.Cluster;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 /**
- * Host-keyed segment routing table that normalizes hosts and paths, detects conflicts,
- * and resolves incoming HTTP requests to backend clusters.
+ * Host-keyed segment routing table that resolves incoming HTTP requests to backend clusters.
  */
 public class RouteTree {
-
-    public static final String WILDCARD_HOST = "*";
 
     private Map<String, RouteNode> hostRoots;
 
@@ -45,46 +41,13 @@ public class RouteTree {
                     .build();
         }
 
-        int queryIdx = path.indexOf('?');
-        String pathOnly = queryIdx >= 0 ? path.substring(0, queryIdx) : path;
-        return hostRoot.lookup(method, splitPath(pathOnly), 0, new HashMap<>());
-    }
-
-    /**
-     * Validates and normalizes a route host, defaulting blank or {@code "*"} hosts to {@link #WILDCARD_HOST}.
-     */
-    public static @NotNull String normalizeHost(@Nullable String host) {
-        if (host == null || host.isBlank()) {
-            return WILDCARD_HOST;
-        }
-        String trimmed = host.trim().toLowerCase(Locale.ROOT);
-        if (WILDCARD_HOST.equals(trimmed)) {
-            return WILDCARD_HOST;
-        }
-        if (trimmed.contains("/") || trimmed.contains("?") || trimmed.contains("#")
-                || trimmed.chars().anyMatch(Character::isWhitespace)) {
-            throw new ConfigException("Invalid route host: " + host);
-        }
-        return trimmed;
-    }
-
-    /**
-     * Validates and normalizes a route path by trimming whitespace and stripping trailing slashes.
-     */
-    public static @NotNull String normalizePath(@NotNull String path) {
-        String trimmed = path.trim();
-        if (trimmed.equals("/") || trimmed.isEmpty()) {
-            return trimmed;
-        }
-        if (!trimmed.startsWith("/")) {
-            throw new ConfigException("Route path must start with '/': " + path);
-        }
-        return trimmed.replaceAll("/+$", "");
+        String pathOnly = RouteNormalizer.stripQuery(path);
+        return hostRoot.lookup(method, RouteNormalizer.splitPath(pathOnly), 0, new HashMap<>());
     }
 
     private @Nullable RouteNode resolveHostRoot(@Nullable String hostHeader) {
         if (hostHeader == null || hostHeader.isBlank()) {
-            return hostRoots.get(WILDCARD_HOST);
+            return hostRoots.get(RouteNormalizer.WILDCARD_HOST);
         }
 
         String normalized = hostHeader.trim().toLowerCase(Locale.ROOT);
@@ -93,7 +56,7 @@ public class RouteTree {
             return exact;
         }
 
-        String withoutPort = stripPort(normalized);
+        String withoutPort = RouteNormalizer.stripPort(normalized);
         if (withoutPort != null) {
             RouteNode hostOnly = hostRoots.get(withoutPort);
             if (hostOnly != null) {
@@ -101,27 +64,7 @@ public class RouteTree {
             }
         }
 
-        return hostRoots.get(WILDCARD_HOST);
-    }
-
-    private static @Nullable String stripPort(@NotNull String host) {
-        int colonIdx = host.lastIndexOf(':');
-        if (colonIdx <= 0) {
-            return null;
-        }
-        if (host.startsWith("[") && host.indexOf(']') > colonIdx) {
-            return null;
-        }
-        return host.substring(0, colonIdx);
-    }
-
-    private static @NotNull String[] splitPath(@NotNull String path) {
-        if (path.isEmpty() || "/".equals(path)) {
-            return new String[0];
-        }
-        return Arrays.stream(path.split("/"))
-                .filter(segment -> !segment.isEmpty())
-                .toArray(String[]::new);
+        return hostRoots.get(RouteNormalizer.WILDCARD_HOST);
     }
 
     private @NotNull RouteTree buildTree(@NotNull List<RouteSpec> routes) {
@@ -136,11 +79,11 @@ public class RouteTree {
      * Normalizes a route specification and inserts its cluster target under its host and path.
      */
     private void insertRoute(@NotNull RouteSpec route) {
-        String host = normalizeHost(route.host());
-        String path = normalizePath(route.path());
+        String host = RouteNormalizer.normalizeHost(route.host());
+        String path = RouteNormalizer.normalizePath(route.path());
 
         RouteNode node = hostRoots.computeIfAbsent(host, k -> new RouteNode());
-        for (String segment : splitPath(path)) {
+        for (String segment : RouteNormalizer.splitPath(path)) {
             node = node.insert(segment);
         }
 
