@@ -12,6 +12,7 @@ import com.jvmux.balancing.rand.WeightedRandomBalancer;
 import com.jvmux.balancing.robin.WeightedRoundRobinBalancer;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * Factory for instantiating {@link LoadBalancer} implementations from a {@link BalancingStrategy}.
@@ -22,11 +23,7 @@ public final class LoadBalancerFactory {
     /**
      * Creates a load balancer instance matching the requested balancing strategy.
      */
-    public static LoadBalancer create(BalancingStrategy strategy) {
-        if (strategy == null) {
-            throw new IllegalArgumentException("BalancingStrategy cannot be null");
-        }
-
+    public static @NotNull LoadBalancer create(@NotNull BalancingStrategy strategy) {
         return switch (strategy) {
             case ROUND_ROBIN -> new RoundRobinBalancer();
             case WEIGHTED_ROUND_ROBIN -> new WeightedRoundRobinBalancer();
@@ -38,13 +35,10 @@ public final class LoadBalancerFactory {
             case CONSISTENT_HASH -> new ConsistentHashBalancer();
             case IP_HASH -> new IpHashBalancer();
             case PEAK_EWMA -> new PeakEwmaBalancer();
-            case LEAST_RESPONSE_TIME -> throw new UnsupportedOperationException(
-                    "Balancing strategy not implemented: " + strategy
-            );
         };
     }
 
-    public static LoadBalancer create() {
+    public static @NotNull LoadBalancer create() {
         return create(BalancingStrategy.ROUND_ROBIN);
     }
 }

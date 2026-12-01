@@ -45,20 +45,6 @@ class LoadBalancerFactoryTest {
     }
 
     @Test
-    void shouldThrowUnsupportedOperationExceptionForLeastResponseTime() {
-        assertThrows(UnsupportedOperationException.class, () ->
-                LoadBalancerFactory.create(BalancingStrategy.LEAST_RESPONSE_TIME)
-        );
-    }
-
-    @Test
-    void shouldThrowIllegalArgumentExceptionWhenStrategyIsNull() {
-        assertThrows(IllegalArgumentException.class, () ->
-                LoadBalancerFactory.create(null)
-        );
-    }
-
-    @Test
     void shouldCreateDefaultRoundRobinBalancerWhenNoArgProvided() {
         LoadBalancer balancer = LoadBalancerFactory.create();
         assertNotNull(balancer);

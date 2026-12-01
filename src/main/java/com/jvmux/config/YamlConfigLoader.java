@@ -359,12 +359,14 @@ public class YamlConfigLoader implements ConfigLoader {
             methods.add(String.valueOf(methodsObj));
         }
 
-        return RouteConfig.builder()
+        RouteConfig routeConfig = RouteConfig.builder()
                 .host(host)
                 .path(path)
                 .cluster(cluster)
                 .methods(methods)
                 .build();
+        routeConfig.validate();
+        return routeConfig;
     }
 
     /**

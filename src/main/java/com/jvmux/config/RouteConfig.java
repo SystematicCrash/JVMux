@@ -1,6 +1,7 @@
 package com.jvmux.config;
 
 import com.jvmux.http.constant.HttpMethod;
+import com.jvmux.routing.RouteNormalizer;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -50,5 +51,15 @@ public class RouteConfig {
         }
 
         return methodSet.isEmpty() ? EnumSet.of(HttpMethod.ANY) : methodSet;
+    }
+
+    /**
+     * Validates the configured route host, path syntax, and path variable delimiters.
+     */
+    public void validate() {
+        RouteNormalizer.normalizeHost(host);
+        if (path != null) {
+            RouteNormalizer.normalizePath(path);
+        }
     }
 }
