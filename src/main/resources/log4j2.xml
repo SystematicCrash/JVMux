@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Configuration status="WARN" monitorInterval="30">
+    <Properties>
+        <Property name="LOG_PATTERN">%d{yyyy-MM-dd HH:mm:ss.SSS} [%t] %notEmpty{[%X{trace_id}/%X{span_id}] }%highlight{%-5level}{FATAL=red blink, ERROR=red, WARN=yellow bold, INFO=green, DEBUG=cyan, TRACE=blue} %style{%logger{36}}{cyan} - %msg%n%throwable</Property>
+        <Property name="FILE_LOG_PATTERN">%d{yyyy-MM-dd HH:mm:ss.SSS} [%t] %notEmpty{[%X{trace_id}/%X{span_id}] }%-5level %logger{36} - %msg%n%throwable</Property>
+        <Property name="LOG_DIR">logs</Property>
+    </Properties>
+
+    <Appenders>
+        <!-- Standard Console Output with ANSI Colors and OTel Trace Context -->
+        <Console name="Console" target="SYSTEM_OUT">
+            <PatternLayout pattern="${LOG_PATTERN}" disableAnsi="false"/>
+        </Console>
+
+        <!-- Rolling File Appender for persistent operational logs -->
+        <RollingFile name="RollingFile"
+                     fileName="${LOG_DIR}/jvmux.log"
+                     filePattern="${LOG_DIR}/jvmux-%d{yyyy-MM-dd}-%i.log.gz">
+            <PatternLayout pattern="${FILE_LOG_PATTERN}"/>
+            <Policies>
+                <TimeBasedTriggeringPolicy interval="1" modulate="true"/>
+                <SizeBasedTriggeringPolicy size="50MB"/>
+            </Policies>
+            <DefaultRolloverStrategy max="10"/>
+        </RollingFile>
+
+        <!-- OpenTelemetry Log4j 2 Appender forwarding structured logs into OTel SDK -->
+        <OpenTelemetry name="OpenTelemetryAppender"
+                       captureExperimentalAttributes="true"
+                       captureMapMessageAttributes="true"
+                       captureContextDataAttributes="*"/>
+    </Appenders>
+
+    <Loggers>
+        <!-- Dedicated JVMux application logger -->
+        <Logger name="com.jvmux" level="${sys:jvmux.log.level:-INFO}" additivity="false">
+            <AppenderRef ref="Console"/>
+            <AppenderRef ref="RollingFile"/>
+            <AppenderRef ref="OpenTelemetryAppender"/>
+        </Logger>
+
+        <!-- Root Logger -->
+        <Root level="INFO">
+            <AppenderRef ref="Console"/>
+            <AppenderRef ref="RollingFile"/>
+            <AppenderRef ref="OpenTelemetryAppender"/>
+        </Root>
+    </Loggers>
+</Configuration>

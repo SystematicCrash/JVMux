@@ -1,12 +1,15 @@
 package com.jvmux;
 
+import com.jvmux.config.AdvancedConfig;
 import com.jvmux.config.ConfigException;
 import com.jvmux.config.JvmuxConfig;
 import com.jvmux.config.YamlConfigLoader;
-import com.jvmux.network.model.Cluster;
-import com.jvmux.network.proxy.MockUpstreamServer;
-import com.jvmux.network.routing.RouteTree;
-import com.jvmux.network.routing.Router;
+import com.jvmux.http.constant.HttpConstants;
+import com.jvmux.model.Cluster;
+import com.jvmux.proxy.MockUpstreamServer;
+import com.jvmux.routing.RouteTree;
+import com.jvmux.routing.Router;
+import com.jvmux.tcp.TcpConstants;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -57,16 +60,16 @@ class ApplicationBootstrapTest {
         RouteTree tree = router.build();
         assertNotNull(tree);
 
-        var lookupApi = tree.lookup(com.jvmux.network.http.constant.HttpMethod.GET, "/api");
-        assertEquals(com.jvmux.network.routing.LookupKind.FOUND, lookupApi.kind());
+        var lookupApi = tree.lookup(com.jvmux.http.constant.HttpMethod.GET, "/api");
+        assertEquals(com.jvmux.routing.LookupKind.FOUND, lookupApi.kind());
         assertEquals("api-cluster", lookupApi.cluster().name());
 
-        var lookupAuth = tree.lookup(com.jvmux.network.http.constant.HttpMethod.POST, "/auth");
-        assertEquals(com.jvmux.network.routing.LookupKind.FOUND, lookupAuth.kind());
+        var lookupAuth = tree.lookup(com.jvmux.http.constant.HttpMethod.POST, "/auth");
+        assertEquals(com.jvmux.routing.LookupKind.FOUND, lookupAuth.kind());
         assertEquals("auth-cluster", lookupAuth.cluster().name());
 
-        var lookupMethodNotAllowed = tree.lookup(com.jvmux.network.http.constant.HttpMethod.DELETE, "/api");
-        assertEquals(com.jvmux.network.routing.LookupKind.METHOD_NOT_ALLOWED, lookupMethodNotAllowed.kind());
+        var lookupMethodNotAllowed = tree.lookup(com.jvmux.http.constant.HttpMethod.DELETE, "/api");
+        assertEquals(com.jvmux.routing.LookupKind.METHOD_NOT_ALLOWED, lookupMethodNotAllowed.kind());
     }
 
     @Test
@@ -129,7 +132,7 @@ class ApplicationBootstrapTest {
 
             JvmuxConfig config = new YamlConfigLoader().load(yaml);
 
-            try (Application app = new Application(config)) {
+            Application.runScoped(config, app -> {
                 CompletableFuture<Void> serverFuture = CompletableFuture.runAsync(() -> {
                     try {
                         app.start();
@@ -138,7 +141,6 @@ class ApplicationBootstrapTest {
                     }
                 });
 
-                // Wait briefly for server to bind
                 for (int i = 0; i < 50; i++) {
                     if (app.getPort() > 0) break;
                     Thread.sleep(20);
@@ -147,7 +149,6 @@ class ApplicationBootstrapTest {
                 assertTrue(app.getPort() > 0, "Server port should be assigned");
                 int proxyPort = app.getPort();
 
-                // Send test request through proxy
                 try (Socket client = new Socket("127.0.0.1", proxyPort)) {
                     OutputStream out = client.getOutputStream();
                     String request = "GET /hello HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
@@ -162,10 +163,53 @@ class ApplicationBootstrapTest {
 
                 assertEquals(1, upstream.getRequestCount());
 
-                // Gracefully shutdown
                 app.close();
                 serverFuture.get(2, TimeUnit.SECONDS);
-            }
+            });
         }
+    }
+
+    @Test
+    @DisplayName("Should apply advanced network settings within Application scope and restore defaults on close")
+    void shouldApplyAdvancedConfigInScopeAndResetOnClose() throws Exception {
+        String yaml = """
+                advanced:
+                  tcp_no_delay: false
+                  server_idle_timeout: 5000
+                  client_idle_timeout: 4000
+                  max_header_count: 25
+                  max_header_size: 2048
+                  max_request_line_len: 1024
+                  read_buffer_size: 4096
+                  max_requests: 12
+                """;
+        JvmuxConfig config = new YamlConfigLoader().load(yaml);
+
+        Application.runScoped(config, app -> {
+            assertFalse(TcpConstants.isTcpNoDelay());
+            assertEquals(5000, TcpConstants.getServerIdleTimeout());
+            assertEquals(4000, TcpConstants.getClientIdleTimeout());
+            assertEquals(25, HttpConstants.getMaxHeaderCount());
+            assertEquals(2048, HttpConstants.getMaxHeaderSize());
+            assertEquals(1024, HttpConstants.getMaxRequestLineLen());
+            assertEquals(4096, HttpConstants.getReadBufferSize());
+            assertEquals(5000, HttpConstants.getIdleTimeout());
+            assertEquals(12, HttpConstants.getMaxRequests());
+        });
+
+        assertTrue(TcpConstants.isTcpNoDelay());
+        assertEquals(15_000, TcpConstants.getServerIdleTimeout());
+        assertEquals(15_000, TcpConstants.getClientIdleTimeout());
+        assertEquals(100, HttpConstants.getMaxHeaderCount());
+        assertEquals(8192, HttpConstants.getMaxHeaderSize());
+        assertEquals(8192, HttpConstants.getMaxRequestLineLen());
+        assertEquals(8192, HttpConstants.getReadBufferSize());
+        assertEquals(15_000, HttpConstants.getIdleTimeout());
+        assertEquals(50, HttpConstants.getMaxRequests());
+
+        JvmuxConfig invalidConfig = JvmuxConfig.builder()
+                .advanced(AdvancedConfig.builder().maxRequests(0).build())
+                .build();
+        assertThrows(ConfigException.class, () -> Application.runScoped(invalidConfig, app -> {}));
     }
 }

@@ -1,29 +1,37 @@
 package com.jvmux.config;
 
-import com.jvmux.network.http.constant.HttpMethod;
+import com.jvmux.http.constant.HttpMethod;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 
+/**
+ * Configuration entry mapping a virtual host, HTTP path, and methods to a cluster.
+ */
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class RouteConfig {
 
+    private String host;
     private String path;
     private String cluster;
 
     @Builder.Default
-    private List<String> methods = new ArrayList<>();
+    private @NotNull List<String> methods = new ArrayList<>();
 
-    public EnumSet<HttpMethod> resolveMethods() {
-        if (methods == null || methods.isEmpty()) {
+    /**
+     * Parses configured HTTP method strings into an {@link EnumSet}, defaulting to ANY.
+     */
+    public @NotNull EnumSet<HttpMethod> resolveMethods() {
+        if (methods.isEmpty()) {
             return EnumSet.of(HttpMethod.ANY);
         }
 

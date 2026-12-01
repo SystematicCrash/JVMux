@@ -1,11 +1,14 @@
 package com.jvmux.config;
 
-import com.jvmux.network.model.Server;
+import com.jvmux.model.Server;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * Configuration for an individual upstream backend server endpoint.
+ */
 @Data
 @Builder
 @NoArgsConstructor
@@ -24,6 +27,9 @@ public class ServerConfig {
     @Builder.Default
     private boolean healthy = true;
 
+    /**
+     * Validates host, port, and weight bounds and builds a domain {@link Server}.
+     */
     public Server toServer() {
         if (host == null || host.isBlank()) {
             throw new ConfigException("Server host cannot be null or empty");

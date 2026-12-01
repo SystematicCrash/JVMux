@@ -1,16 +1,20 @@
 package com.jvmux.config;
 
-import com.jvmux.network.model.Cluster;
+import com.jvmux.model.Cluster;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Root configuration model holding listener, telemetry, cluster, and route settings.
+ */
 @Data
 @Builder
 @NoArgsConstructor
@@ -18,27 +22,37 @@ import java.util.Map;
 public class JvmuxConfig {
 
     @Builder.Default
-    private ListenerConfig listener = new ListenerConfig();
+    private @NotNull ListenerConfig listener = new ListenerConfig();
 
     @Builder.Default
-    private List<ClusterConfig> clusters = new ArrayList<>();
+    private @NotNull TelemetryConfig telemetry = new TelemetryConfig();
 
     @Builder.Default
-    private List<RouteConfig> routes = new ArrayList<>();
+    private @NotNull AdvancedConfig advanced = new AdvancedConfig();
 
-    public List<Cluster> toClusters() {
+    @Builder.Default
+    private @NotNull List<ClusterConfig> clusters = new ArrayList<>();
+
+    @Builder.Default
+    private @NotNull List<RouteConfig> routes = new ArrayList<>();
+
+    /**
+     * Converts all non-null cluster configurations into domain {@link Cluster} instances.
+     */
+    public @NotNull List<Cluster> toClusters() {
         List<Cluster> result = new ArrayList<>();
-        if (clusters != null) {
-            for (ClusterConfig clusterConfig : clusters) {
-                if (clusterConfig != null) {
-                    result.add(clusterConfig.toCluster());
-                }
+        for (ClusterConfig clusterConfig : clusters) {
+            if (clusterConfig != null) {
+                result.add(clusterConfig.toCluster());
             }
         }
         return result;
     }
 
-    public Map<String, Cluster> toClusterMap() {
+    /**
+     * Converts configured clusters into a name-indexed map, rejecting duplicate names.
+     */
+    public @NotNull Map<String, Cluster> toClusterMap() {
         Map<String, Cluster> map = new LinkedHashMap<>();
         for (Cluster cluster : toClusters()) {
             if (map.containsKey(cluster.name())) {
