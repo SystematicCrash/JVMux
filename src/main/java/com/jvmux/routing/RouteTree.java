@@ -7,6 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -42,7 +43,7 @@ public class RouteTree {
         }
 
         String pathOnly = RouteNormalizer.stripQuery(path);
-        return hostRoot.lookup(method, RouteNormalizer.splitPath(pathOnly), 0, new HashMap<>());
+        return hostRoot.lookup(method, RouteNormalizer.splitPath(pathOnly), 0, new LinkedHashMap<>());
     }
 
     private @Nullable RouteNode resolveHostRoot(@Nullable String hostHeader) {
@@ -84,7 +85,7 @@ public class RouteTree {
 
         RouteNode node = hostRoots.computeIfAbsent(host, k -> new RouteNode());
         for (String segment : RouteNormalizer.splitPath(path)) {
-            node = node.insert(segment);
+            node = node.insert(segment, host, path);
         }
 
         for (HttpMethod method : route.methods()) {

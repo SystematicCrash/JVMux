@@ -7,7 +7,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Validates, normalizes, and splits host headers and route paths for {@link RouteTree}.
@@ -36,7 +38,8 @@ public final class RouteNormalizer {
     }
 
     /**
-     * Validates and normalizes a route path by trimming whitespace and stripping trailing slashes.
+     * Validates and normalizes a route path by trimming whitespace, stripping trailing slashes,
+     * and validating any {@code {variable}} path segments.
      */
     public static @NotNull String normalizePath(@NotNull String path) {
         String trimmed = path.trim();
@@ -46,7 +49,43 @@ public final class RouteNormalizer {
         if (!trimmed.startsWith("/")) {
             throw new ConfigException("Route path must start with '/': " + path);
         }
-        return trimmed.replaceAll("/+$", "");
+        String normalized = trimmed.replaceAll("/+$", "");
+        validatePathVariables(normalized, path);
+        return normalized;
+    }
+
+    public static boolean isPathVariable(@NotNull String segment) {
+        if (segment.length() < 3 || !segment.startsWith("{") || !segment.endsWith("}")) {
+            return false;
+        }
+        String inner = extractVariableName(segment);
+        return inner.indexOf('{') < 0
+                && inner.indexOf('}') < 0
+                && inner.chars().noneMatch(Character::isWhitespace);
+    }
+
+    public static @NotNull String extractVariableName(@NotNull String segment) {
+        return segment.substring(1, segment.length() - 1);
+    }
+
+    private static void validatePathVariables(@NotNull String normalizedPath, @NotNull String rawPath) {
+        Set<String> seenVariables = new HashSet<>();
+        for (String segment : splitPath(normalizedPath)) {
+            if (!hasVariableDelimiter(segment)) {
+                continue;
+            }
+            if (!isPathVariable(segment)) {
+                throw new ConfigException("Invalid path variable '" + segment + "' in route path: " + rawPath);
+            }
+            String varName = extractVariableName(segment);
+            if (!seenVariables.add(varName)) {
+                throw new ConfigException("Duplicate path variable '{" + varName + "}' in route path: " + rawPath);
+            }
+        }
+    }
+
+    private static boolean hasVariableDelimiter(@NotNull String segment) {
+        return segment.indexOf('{') >= 0 || segment.indexOf('}') >= 0;
     }
 
     /**
